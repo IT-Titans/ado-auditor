@@ -22,12 +22,16 @@ export const errorMassages: ErrorMassages = {
     ],
   },
   401: {
-    title: "Authentication Required",
+    title: "Token Not Accepted",
     message:
-      "You'll need to sign in to access this page. No worries, it only takes a moment!",
+      "Azure DevOps did not accept the organization name or the personal access token (PAT).",
     icon: "i-lucide-lock",
     iconClass: "h-16 w-16 text-blue-500",
-    suggestions: ["Sign in to your account", "Check if you're still logged in"],
+    suggestions: [
+      "Check the organization name for typos",
+      "Check that the PAT has not expired",
+      "Create a new PAT and start the audit again",
+    ],
   },
   403: {
     title: "Access Denied",
@@ -108,4 +112,14 @@ export function getErrorTitle(statusCode?: number): string {
     return "Unknown error!";
   }
   return errorMassages[statusCode]?.title || "Unknown error!";
+}
+
+const unknownError: ErrorContent = {
+  title: "Unknown error!",
+  message: "An unknown error has occurred.",
+};
+
+/** The content for a status code; an unknown or missing code gets the generic one. */
+export function getErrorContent(statusCode?: number): ErrorContent {
+  return (statusCode && errorMassages[statusCode]) || unknownError;
 }
