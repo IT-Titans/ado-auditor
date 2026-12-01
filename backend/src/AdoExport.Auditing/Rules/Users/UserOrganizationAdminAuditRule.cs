@@ -16,25 +16,13 @@ public class UserOrganizationAdminAuditRule : AuditRule, IUserAuditRule
     {
         Guard.IsNotNull(auditee);
 
-        var organizationAdmins = RawAuditData
-            .UsersWithProjectEntitlements
-            .Select(userEntitlement =>
-                new
-                {
-                    User = userEntitlement.User,
-                    Groups = (RawAuditData.UserGroupMemberships.TryGetValue(userEntitlement.User.Descriptor,
-                            out var groups)
-                            ? groups
-                            : [])
-                        .ToArray(),
-                }
-            )
-            .Where(userEntitlementMapping => userEntitlementMapping
-                .Groups
-                .Any(group => group.PrincipalName.EndsWith("\\Project Collection Administrators")))
-            .ToArray();
+        // The set covers nested groups and users without an entitlement; the direct check keeps the result
+        // right for data that was gathered without it.
+        var isOrganizationAdmin = RawAuditData.OrganizationAdministratorDescriptors.Contains(auditee.Descriptor)
+            || (RawAuditData.UserGroupMemberships.TryGetValue(auditee.Descriptor, out var groups)
+                && groups.Any(group => group.PrincipalName.EndsWith(AdoApiClient.OrganizationAdministratorsGroupSuffix)));
 
-        if (organizationAdmins.Any(admin => admin.User.Descriptor == auditee.Descriptor))
+        if (isOrganizationAdmin)
         {
             return new RuleResult()
             {

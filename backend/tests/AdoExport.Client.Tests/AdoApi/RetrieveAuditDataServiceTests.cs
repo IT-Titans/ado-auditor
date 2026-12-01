@@ -145,6 +145,7 @@ public class RetrieveAuditDataServiceTests
         UserDto[] allUsers = [entitled, notEntitled, agent];
         GroupDto[] groups = [new() { Descriptor = "vssgp.g" }];
         var memberships = new Dictionary<string, GroupDto[]> { [entitled.Descriptor] = groups };
+        var administrators = new HashSet<string> { "aad.nested-admin" };
         var entitlementSummary = new UserEntitlementsDto { Id = "e-1", User = entitled };
         var entitlementDetail = new GetUserEntitlementsByUserEntitlementIdResponseDto { Id = "e-1", User = entitled };
         var privateToken = new SessionTokenWithUser { User = entitled, SessionToken = new SessionTokenDto { DisplayName = "priv", IsPublic = false } };
@@ -153,6 +154,7 @@ public class RetrieveAuditDataServiceTests
         var client = new Mock<IAdoApiClient>();
         client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync(allUsers);
         client.Setup(c => c.GetAllGroupsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(groups);
+        client.Setup(c => c.GetOrganizationAdministratorDescriptorsAsync(groups, It.IsAny<CancellationToken>())).ReturnsAsync(administrators);
         client.Setup(c => c.MatchUsersWithGroupMembershipsAsync(allUsers, groups, It.IsAny<CancellationToken>())).ReturnsAsync(memberships);
         client.Setup(c => c.SearchUserEntitlementsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([entitlementSummary]);
         client.Setup(c => c.GetUserEntitlementsByUserIdsAsync(
@@ -168,6 +170,7 @@ public class RetrieveAuditDataServiceTests
         var data = result.Value;
         data.AllUsers.Should().Equal(allUsers);
         data.UserGroupMemberships.Should().BeSameAs(memberships);
+        data.OrganizationAdministratorDescriptors.Should().BeSameAs(administrators);
         data.UsersWithProjectEntitlements.Should().Equal(entitlementDetail);
         data.PrivateSessionTokenDetailsWithUser.Select(t => t.SessionToken.DisplayName).Should().Equal("priv");
         data.PublicSessionTokenDetailsWithUser.Select(t => t.SessionToken.DisplayName).Should().Equal("pub");
