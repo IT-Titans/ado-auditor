@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { useEventListener, useMediaQuery, useVModel } from "@vueuse/core";
+import { useEventListener, useVModel } from "@vueuse/core";
 import { TooltipProvider } from "reka-ui";
 import { computed, type HTMLAttributes, type Ref, ref } from "vue";
+import { useIsMobile } from "~/composables/useIsMobile";
 import { cn } from "@/lib/utils";
 import {
   provideSidebarContext,
@@ -28,7 +29,10 @@ const emits = defineEmits<{
   "update:open": [open: boolean];
 }>();
 
-const isMobile = useMediaQuery("(max-width: 768px)");
+// Stays false until the component is mounted, so that the first render in the browser
+// matches the desktop sidebar the server has rendered. Below the breakpoint that sidebar is
+// hidden by CSS, so nothing shows up before the switch to the overlay.
+const isMobile = useIsMobile();
 const openMobile = ref(false);
 
 const open = useVModel(props, "open", emits, {
