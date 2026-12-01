@@ -280,6 +280,189 @@ public class AdoApiClientTests
         result["aad.bob"].Should().BeEmpty();
     }
 
+    // ---- organization administrators ------------------------------------------------------
+
+    private const string AdminsPrincipalName = "[contoso]\\Project Collection Administrators";
+
+    private static GroupDto Group(string descriptor, string? principalName = null)
+        => new() { Descriptor = descriptor, PrincipalName = principalName! };
+
+    private static GroupDto AdminsGroup(string descriptor = "vssgp.admins") => Group(descriptor, AdminsPrincipalName);
+
+    // Answers each group request with the members it is given; a group without an entry has no members.
+    private static StubHttpMessageHandler MembersOf(Dictionary<string, string[]> membersByGroup)
+        => new(r =>
+        {
+            var descriptor = new Uri(r.Url).Segments.Last();
+            var members = membersByGroup.GetValueOrDefault(descriptor, []);
+            var json = string.Join(",", members.Select(m => $$"""{"containerDescriptor":"{{descriptor}}","memberDescriptor":"{{m}}"}"""));
+            return StubHttpMessageHandler.JsonResponse($$"""{"count":{{members.Length}},"value":[{{json}}]}""");
+        });
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_asks_for_the_direct_members_of_the_group()
+    {
+        var handler = MembersOf(new() { ["vssgp.admins"] = ["aad.ada"] });
+
+        await Create(handler).GetOrganizationAdministratorDescriptorsAsync([AdminsGroup()], Ct);
+
+        handler.Requests.Single().Url.Should()
+            .Be("https://vssps.dev.azure.com/contoso/_apis/graph/memberships/vssgp.admins?direction=down&depth=1&api-version=7.1-preview.1");
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_returns_direct_members()
+    {
+        var handler = MembersOf(new() { ["vssgp.admins"] = ["aad.ada", "aad.bob"] });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync([AdminsGroup(), Group("vssgp.readers")], Ct);
+
+        result.Should().BeEquivalentTo(["aad.ada", "aad.bob"]);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_returns_a_user_reached_through_one_nested_group()
+    {
+        var handler = MembersOf(new()
+        {
+            ["vssgp.admins"] = ["aad.ada", "vssgp.ops"],
+            ["vssgp.ops"] = ["aad.bob"],
+        });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(
+            [AdminsGroup(), Group("vssgp.ops")], Ct);
+
+        result.Should().BeEquivalentTo(["aad.ada", "aad.bob"]);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_returns_a_user_reached_through_two_nested_groups()
+    {
+        var handler = MembersOf(new()
+        {
+            ["vssgp.admins"] = ["vssgp.ops"],
+            ["vssgp.ops"] = ["vssgp.oncall"],
+            ["vssgp.oncall"] = ["aad.cleo"],
+        });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(
+            [AdminsGroup(), Group("vssgp.ops"), Group("vssgp.oncall"), Group("vssgp.unrelated")], Ct);
+
+        result.Should().BeEquivalentTo(["aad.cleo"]);
+        // Walking down touches only the groups below the administrators group, not every group of the organization.
+        handler.Requests.Select(r => new Uri(r.Url).Segments.Last()).Should()
+            .BeEquivalentTo(["vssgp.admins", "vssgp.ops", "vssgp.oncall"]);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_terminates_on_a_cycle_of_groups_and_requests_each_group_once()
+    {
+        var handler = MembersOf(new()
+        {
+            ["vssgp.admins"] = ["vssgp.ops", "aad.ada"],
+            ["vssgp.ops"] = ["vssgp.admins", "aad.bob"],
+        });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(
+            [AdminsGroup(), Group("vssgp.ops")], Ct);
+
+        result.Should().BeEquivalentTo(["aad.ada", "aad.bob"]);
+        handler.Requests.Select(r => new Uri(r.Url).Segments.Last()).Should()
+            .BeEquivalentTo(["vssgp.admins", "vssgp.ops"]);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_requests_a_group_once_when_it_is_reached_twice()
+    {
+        var handler = MembersOf(new()
+        {
+            ["vssgp.admins"] = ["vssgp.a", "vssgp.b"],
+            ["vssgp.a"] = ["vssgp.shared"],
+            ["vssgp.b"] = ["vssgp.shared"],
+            ["vssgp.shared"] = ["aad.ada"],
+        });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(
+            [AdminsGroup(), Group("vssgp.a"), Group("vssgp.b"), Group("vssgp.shared")], Ct);
+
+        result.Should().BeEquivalentTo(["aad.ada"]);
+        handler.Requests.Count(r => r.Url.Contains("/vssgp.shared?")).Should().Be(1);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_returns_members_that_are_neither_user_nor_group()
+    {
+        // A descriptor that is in neither /graph/users nor /graph/groups (seen for a service principal) still holds the rights.
+        var handler = MembersOf(new() { ["vssgp.admins"] = ["svc.principal", "aad.ada"] });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync([AdminsGroup()], Ct);
+
+        result.Should().BeEquivalentTo(["svc.principal", "aad.ada"]);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_walks_every_group_with_the_administrators_name()
+    {
+        var handler = MembersOf(new()
+        {
+            ["vssgp.admins1"] = ["aad.ada"],
+            ["vssgp.admins2"] = ["aad.bob"],
+        });
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(
+            [AdminsGroup("vssgp.admins1"), AdminsGroup("vssgp.admins2")], Ct);
+
+        result.Should().BeEquivalentTo(["aad.ada", "aad.bob"]);
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_without_an_administrators_group_returns_nothing_and_sends_no_request()
+    {
+        var handler = MembersOf([]);
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(
+            [Group("vssgp.readers", "[contoso]\\Readers"), Group("vssgp.noname"), Group("vssgp.lookalike", "[contoso]\\Project Collection Administrators 2")], Ct);
+
+        result.Should().BeEmpty();
+        handler.Requests.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_stops_after_the_bound_and_keeps_what_it_found()
+    {
+        // A chain deeper than the bound allows; every group also has one direct user.
+        var limit = AdoApiClient.MaxGroupsVisitedForOrganizationAdministrators;
+        var groups = Enumerable.Range(0, limit + 50)
+            .Select(i => i == 0 ? AdminsGroup("vssgp.g0") : Group($"vssgp.g{i}"))
+            .ToArray();
+        var members = Enumerable.Range(0, limit + 50)
+            .ToDictionary(i => $"vssgp.g{i}", i => new[] { $"aad.u{i}", $"vssgp.g{i + 1}" });
+        var handler = MembersOf(members);
+
+        var result = await Create(handler).GetOrganizationAdministratorDescriptorsAsync(groups, Ct);
+
+        handler.Requests.Should().HaveCount(limit);
+        result.Should().Contain($"aad.u{limit - 1}").And.NotContain($"aad.u{limit}");
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_with_a_json_null_body_is_reported_as_SerializationException()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("null"));
+
+        await FluentActions.Awaiting(() => sut.GetOrganizationAdministratorDescriptorsAsync([AdminsGroup()], Ct))
+            .Should().ThrowAsync<SerializationException>();
+    }
+
+    [Test]
+    public async Task GetOrganizationAdministratorDescriptors_rejects_null_groups()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("{}"));
+
+        await FluentActions.Awaiting(() => sut.GetOrganizationAdministratorDescriptorsAsync(null!, Ct))
+            .Should().ThrowAsync<ArgumentNullException>();
+    }
+
     // ---- failure modes --------------------------------------------------------------------
 
     [TestCase(HttpStatusCode.Unauthorized)]

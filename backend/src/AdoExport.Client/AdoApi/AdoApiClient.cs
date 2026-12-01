@@ -15,6 +15,17 @@ namespace AdoExport.Client.AdoApi;
 
 public sealed class AdoApiClient : IAdoApiClient
 {
+    /// <summary>
+    /// Suffix of the principal name of the group that makes its members administrators of the organization.
+    /// </summary>
+    public const string OrganizationAdministratorsGroupSuffix = "\\Project Collection Administrators";
+
+    /// <summary>
+    /// Upper bound for the groups walked below the administrators group. Azure DevOps only returns one nesting
+    /// level per request, so this keeps a pathological organization from turning into an unbounded request chain.
+    /// </summary>
+    public const int MaxGroupsVisitedForOrganizationAdministrators = 300;
+
     private const string ApiVersion = "7.1-preview.1";
 
     private readonly ILogger _logger;
@@ -278,6 +289,88 @@ public sealed class AdoApiClient : IAdoApiClient
             .ConfigureAwait(false);
 
         return userGroupMemberships.ToDictionary();
+    }
+
+    /// <inheritdoc />
+    public async Task<HashSet<string>> GetOrganizationAdministratorDescriptorsAsync(GroupDto[] allGroups, CancellationToken cancellationToken)
+    {
+        Guard.IsNotNull(allGroups);
+
+        var groupsByDescriptor = new Dictionary<string, GroupDto>(StringComparer.Ordinal);
+        foreach (var group in allGroups)
+        {
+            groupsByDescriptor.TryAdd(group.Descriptor, group);
+        }
+
+        var visitedGroups = new HashSet<string>(StringComparer.Ordinal);
+        var toVisit = new Queue<string>();
+        foreach (var administratorsGroup in allGroups.Where(group =>
+                     group.PrincipalName?.EndsWith(OrganizationAdministratorsGroupSuffix, StringComparison.Ordinal) == true))
+        {
+            if (visitedGroups.Add(administratorsGroup.Descriptor))
+            {
+                toVisit.Enqueue(administratorsGroup.Descriptor);
+            }
+        }
+
+        var administrators = new HashSet<string>(StringComparer.Ordinal);
+        var requestedGroups = 0;
+        while (toVisit.TryDequeue(out var groupDescriptor))
+        {
+            if (requestedGroups >= MaxGroupsVisitedForOrganizationAdministrators)
+            {
+                // Stopping silently would report people as non-administrators; say so instead.
+                _logger.LogWarning(
+                    "Stopped walking the organization administrators group after {Limit} groups, the list of administrators may be incomplete",
+                    MaxGroupsVisitedForOrganizationAdministrators);
+                break;
+            }
+
+            requestedGroups++;
+
+            // Only direct members come back, so nested groups have to be followed one level at a time.
+            var members = await GetMembersAsync(groupDescriptor).ConfigureAwait(false);
+            foreach (var member in members)
+            {
+                if (groupsByDescriptor.ContainsKey(member.MemberDescriptor))
+                {
+                    if (visitedGroups.Add(member.MemberDescriptor))
+                    {
+                        toVisit.Enqueue(member.MemberDescriptor);
+                    }
+                }
+                else
+                {
+                    // Users, but also members of a kind that is neither user nor group (e.g. service principals).
+                    administrators.Add(member.MemberDescriptor);
+                }
+            }
+        }
+
+        return administrators;
+    }
+
+    private async Task<GraphMembershipDto[]> GetMembersAsync(string containerDescriptor)
+    {
+        var clientConfig = await GetClientConfigAsync().ConfigureAwait(false);
+
+        _logger.LogTrace("Requesting members of containerDescriptor {Descriptor}", containerDescriptor);
+
+        var responseContent = await RequestAsync(
+                QueryHelpers.BuildUrlWithQueryString(
+                    $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/graph/memberships/{containerDescriptor}",
+                    new Dictionary<string, string?>
+                    {
+                        { "direction", "down" },
+                        { "depth", "1" },
+                        { "api-version", ApiVersion},
+                    }))
+            .ConfigureAwait(false);
+
+        var membersResponse = JsonSerializer.Deserialize<GetSubjectMembershipsResponseDto>(responseContent) ??
+               throw new SerializationException("Failed to deserialize group members");
+
+        return membersResponse.Value;
     }
 
     private Task<ClientConfig> GetClientConfigAsync()

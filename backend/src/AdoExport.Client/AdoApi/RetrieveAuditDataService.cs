@@ -61,6 +61,8 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
 
         var allGroups = await _client.GetAllGroupsAsync(cancellationToken).ConfigureAwait(false);
 
+        var organizationAdministratorDescriptors = await _client.GetOrganizationAdministratorDescriptorsAsync(allGroups, cancellationToken).ConfigureAwait(false);
+
         var userGroupMemberships = await _client.MatchUsersWithGroupMembershipsAsync(allUsers, allGroups, cancellationToken).ConfigureAwait(false);
 
         var allUserEntitlements = await _client.SearchUserEntitlementsAsync(cancellationToken).ConfigureAwait(false);
@@ -99,6 +101,7 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
         {
             AllUsers = allUsers,
             UserGroupMemberships = userGroupMemberships,
+            OrganizationAdministratorDescriptors = organizationAdministratorDescriptors,
             UsersWithProjectEntitlements = usersWithProjectEntitlement.Select(mapping => mapping.Entitlement).ToArray(),
             PrivateSessionTokenDetailsWithUser = allPrivateSessionTokenDetails.Select(tokenDetails => new SessionTokenWithUser()
             {
