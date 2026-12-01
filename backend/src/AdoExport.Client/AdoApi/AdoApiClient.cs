@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Runtime.Serialization;
 using System.Text;
@@ -15,6 +16,29 @@ namespace AdoExport.Client.AdoApi;
 
 public sealed class AdoApiClient : IAdoApiClient
 {
+    /// <summary>
+    /// Suffix of the principal name of the group that makes its members administrators of the organization.
+    /// </summary>
+    public const string OrganizationAdministratorsGroupSuffix = "\\Project Collection Administrators";
+
+    /// <summary>
+    /// Upper bound for the groups walked below the administrators group. Azure DevOps only returns one nesting
+    /// level per request, so this keeps a pathological organization from turning into an unbounded request chain.
+    /// </summary>
+    public const int MaxGroupsVisitedForOrganizationAdministrators = 300;
+
+    /// <summary>
+    /// Number of user entitlements asked for per request. The endpoint does not have to return every entry in
+    /// one answer, so the list is read in pages until one comes back short.
+    /// </summary>
+    public const int UserEntitlementsPageSize = 100;
+
+    /// <summary>
+    /// Upper bound for the pages of user entitlements, so that an endpoint that keeps answering with full pages
+    /// cannot turn into an unbounded request chain.
+    /// </summary>
+    public const int MaxUserEntitlementPages = 1000;
+
     private const string ApiVersion = "7.1-preview.1";
 
     private readonly ILogger _logger;
@@ -187,21 +211,55 @@ public sealed class AdoApiClient : IAdoApiClient
     {
         var clientConfig = await GetClientConfigAsync().ConfigureAwait(false);
 
-        _logger.LogTrace("Requesting all user entitlements");
+        var userEntitlements = new List<UserEntitlementsDto>();
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
 
-        var responseContent = await RequestAsync(
-            QueryHelpers.BuildUrlWithQueryString(
-                $"https://vsaex.dev.azure.com/{clientConfig.OrganizationName}/_apis/userentitlements",
-                new Dictionary<string, string?>
-                {
-                    { "api-version", ApiVersion},
-                }))
-            .ConfigureAwait(false);
+        for (var page = 0; ; page++)
+        {
+            if (page >= MaxUserEntitlementPages)
+            {
+                // Stopping silently would drop users from the audit; say so instead.
+                _logger.LogWarning(
+                    "Stopped reading user entitlements after {Limit} pages, the list of users may be incomplete",
+                    MaxUserEntitlementPages);
+                break;
+            }
 
-        var userEntitlementsResponse = JsonSerializer.Deserialize<GetAllUserEntitlementsResponseDto>(responseContent) ??
-               throw new SerializationException("Failed to deserialize all user entitlements");
+            _logger.LogTrace("Requesting user entitlements, page {Page}", page);
 
-        return userEntitlementsResponse.Value;
+            // In this version of the API the list is paged by offset: "top" and "skip".
+            var responseContent = await RequestAsync(
+                QueryHelpers.BuildUrlWithQueryString(
+                    $"https://vsaex.dev.azure.com/{clientConfig.OrganizationName}/_apis/userentitlements",
+                    new Dictionary<string, string?>
+                    {
+                        { "top", UserEntitlementsPageSize.ToString(CultureInfo.InvariantCulture) },
+                        { "skip", (page * UserEntitlementsPageSize).ToString(CultureInfo.InvariantCulture) },
+                        { "api-version", ApiVersion},
+                    }))
+                .ConfigureAwait(false);
+
+            var userEntitlementsResponse = JsonSerializer.Deserialize<GetAllUserEntitlementsResponseDto>(responseContent) ??
+                   throw new SerializationException("Failed to deserialize all user entitlements");
+
+            var entries = userEntitlementsResponse.Value ?? [];
+            var newEntries = entries.Where(entry => entry.Id is null || seenIds.Add(entry.Id)).ToArray();
+            userEntitlements.AddRange(newEntries);
+
+            if (entries.Length < UserEntitlementsPageSize)
+            {
+                break;
+            }
+
+            if (newEntries.Length == 0)
+            {
+                // A full page without a single new entry means the offset was ignored; asking again would never end.
+                _logger.LogWarning("The user entitlements endpoint returned the same page twice, stopped reading at page {Page}", page);
+                break;
+            }
+        }
+
+        return userEntitlements.ToArray();
     }
 
     /// <inheritdoc />
@@ -278,6 +336,88 @@ public sealed class AdoApiClient : IAdoApiClient
             .ConfigureAwait(false);
 
         return userGroupMemberships.ToDictionary();
+    }
+
+    /// <inheritdoc />
+    public async Task<HashSet<string>> GetOrganizationAdministratorDescriptorsAsync(GroupDto[] allGroups, CancellationToken cancellationToken)
+    {
+        Guard.IsNotNull(allGroups);
+
+        var groupsByDescriptor = new Dictionary<string, GroupDto>(StringComparer.Ordinal);
+        foreach (var group in allGroups)
+        {
+            groupsByDescriptor.TryAdd(group.Descriptor, group);
+        }
+
+        var visitedGroups = new HashSet<string>(StringComparer.Ordinal);
+        var toVisit = new Queue<string>();
+        foreach (var administratorsGroup in allGroups.Where(group =>
+                     group.PrincipalName?.EndsWith(OrganizationAdministratorsGroupSuffix, StringComparison.Ordinal) == true))
+        {
+            if (visitedGroups.Add(administratorsGroup.Descriptor))
+            {
+                toVisit.Enqueue(administratorsGroup.Descriptor);
+            }
+        }
+
+        var administrators = new HashSet<string>(StringComparer.Ordinal);
+        var requestedGroups = 0;
+        while (toVisit.TryDequeue(out var groupDescriptor))
+        {
+            if (requestedGroups >= MaxGroupsVisitedForOrganizationAdministrators)
+            {
+                // Stopping silently would report people as non-administrators; say so instead.
+                _logger.LogWarning(
+                    "Stopped walking the organization administrators group after {Limit} groups, the list of administrators may be incomplete",
+                    MaxGroupsVisitedForOrganizationAdministrators);
+                break;
+            }
+
+            requestedGroups++;
+
+            // Only direct members come back, so nested groups have to be followed one level at a time.
+            var members = await GetMembersAsync(groupDescriptor).ConfigureAwait(false);
+            foreach (var member in members)
+            {
+                if (groupsByDescriptor.ContainsKey(member.MemberDescriptor))
+                {
+                    if (visitedGroups.Add(member.MemberDescriptor))
+                    {
+                        toVisit.Enqueue(member.MemberDescriptor);
+                    }
+                }
+                else
+                {
+                    // Users, but also members of a kind that is neither user nor group (e.g. service principals).
+                    administrators.Add(member.MemberDescriptor);
+                }
+            }
+        }
+
+        return administrators;
+    }
+
+    private async Task<GraphMembershipDto[]> GetMembersAsync(string containerDescriptor)
+    {
+        var clientConfig = await GetClientConfigAsync().ConfigureAwait(false);
+
+        _logger.LogTrace("Requesting members of containerDescriptor {Descriptor}", containerDescriptor);
+
+        var responseContent = await RequestAsync(
+                QueryHelpers.BuildUrlWithQueryString(
+                    $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/graph/memberships/{containerDescriptor}",
+                    new Dictionary<string, string?>
+                    {
+                        { "direction", "down" },
+                        { "depth", "1" },
+                        { "api-version", ApiVersion},
+                    }))
+            .ConfigureAwait(false);
+
+        var membersResponse = JsonSerializer.Deserialize<GetSubjectMembershipsResponseDto>(responseContent) ??
+               throw new SerializationException("Failed to deserialize group members");
+
+        return membersResponse.Value;
     }
 
     private Task<ClientConfig> GetClientConfigAsync()

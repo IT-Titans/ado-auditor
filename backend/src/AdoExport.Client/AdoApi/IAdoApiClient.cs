@@ -58,7 +58,8 @@ public interface IAdoApiClient
     Task<SessionTokenWithUser[]> GetSessionTokenDetailsForPersonalAccessTokenAsync(UserDto[] users, bool? isPublic, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Get a paged set of user entitlements matching the filter and sort criteria built with properties that match the select input.
+    /// Gets the user entitlements of the organization. The list is read page by page until the endpoint has no
+    /// more entries.
     /// </summary>
     /// <remarks>
     /// See: https://learn.microsoft.com/en-us/rest/api/azure/devops/memberentitlementmanagement/user-entitlements/get?view=azure-devops-rest-7.1
@@ -86,4 +87,15 @@ public interface IAdoApiClient
     Task<GraphMembershipDto[]> GetMembershipsAsync(string subjectDescriptor, CancellationToken cancellationToken);
 
     Task<Dictionary<string, GroupDto[]>> MatchUsersWithGroupMembershipsAsync(UserDto[] usersToMatch, GroupDto[] allGroups, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the descriptors of everyone who is an organization administrator, directly or through groups nested
+    /// in the administrators group.
+    /// </summary>
+    /// <param name="allGroups">All groups of the organization. Members that are not among them are returned as they are.</param>
+    /// <param name="cancellationToken" />
+    /// <remarks>
+    /// See: https://learn.microsoft.com/en-us/rest/api/azure/devops/graph/memberships/list?view=azure-devops-rest-7.1
+    /// </remarks>
+    Task<HashSet<string>> GetOrganizationAdministratorDescriptorsAsync(GroupDto[] allGroups, CancellationToken cancellationToken);
 }
