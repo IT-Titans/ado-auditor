@@ -1,4 +1,4 @@
-# ADO Auditor Wiki
+# ADO Auditor documentation
 
 ## Release Notes
 
