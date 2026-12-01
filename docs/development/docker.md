@@ -14,7 +14,7 @@ cp .env.sample .env
 
 ## Run
 
-To build and run the local docker images, run the services locally using the `docker-compose.yml` file:
+To build and run the local docker images, run the services locally using the `docker-compose.yaml` file:
 
 ```sh
 docker compose up -d --build
