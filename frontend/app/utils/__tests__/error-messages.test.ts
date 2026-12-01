@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   errorMassages,
+  getErrorContent,
   getErrorMessage,
   getErrorTitle,
 } from "../error-messages";
@@ -42,4 +43,22 @@ describe("errorMassages", () => {
       expect(content.message).not.toBe("");
     }
   );
+});
+
+describe("getErrorContent", () => {
+  it("returns the configured entry for a known status code", () => {
+    expect(getErrorContent(500)).toBe(errorMassages[500]);
+  });
+
+  it("falls back to the generic content for a missing or unknown code", () => {
+    expect(getErrorContent()).toEqual({ title: "Unknown error!", message: "An unknown error has occurred." });
+    expect(getErrorContent(418)).toBe(getErrorContent());
+  });
+
+  it("tells the user to check the token for a 401, since there are no accounts", () => {
+    const { title, message, suggestions } = getErrorContent(401);
+
+    expect([title, message, ...(suggestions ?? [])].join(" ")).not.toMatch(/sign in|log ?in|logged in|account/i);
+    expect(suggestions?.join(" ")).toMatch(/PAT/);
+  });
 });
