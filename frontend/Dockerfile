@@ -1,5 +1,4 @@
 FROM node:22-alpine AS build
-LABEL authors="Jonas Elias Fiedler (jonas.fiedler@it-titans.de)"
 WORKDIR /app
 
 RUN corepack enable
