@@ -6,6 +6,7 @@ definePageMeta({
 
 const router = useRouter();
 const route = useRoute();
+const { isEnabled } = useFeatureFlags();
 
 const fetchUrl = computed(() => `/api/audit/${route.params.id}`);
 const { data, error } = await useAsyncData<AuditData>(
@@ -16,63 +17,10 @@ const { data, error } = await useAsyncData<AuditData>(
     });
   },
   {
-    transform: (input) => {
-      input.summaries[2] = {
-        scope: "projects",
-        criticalCount: 0,
-        warningCount: 0,
-        okCount: 0,
-        totalCount: 0,
-        items: [
-          {
-            severity: "critical",
-            affectedCount: 0,
-            totalCount: 0,
-            text: "Projects with weak passwords",
-          },
-          {
-            severity: "warning",
-            affectedCount: 0,
-            totalCount: 0,
-            text: "Projects with outdated MFA",
-          },
-          {
-            severity: "ok",
-            affectedCount: 0,
-            totalCount: 0,
-            text: "Projects with strong security settings",
-          },
-        ],
-      };
-      input.summaries[3] = {
-        scope: "groups",
-        criticalCount: 0,
-        warningCount: 0,
-        okCount: 0,
-        totalCount: 0,
-        items: [
-          {
-            severity: "critical",
-            affectedCount: 0,
-            totalCount: 0,
-            text: "Users with weak passwords",
-          },
-          {
-            severity: "warning",
-            affectedCount: 0,
-            totalCount: 0,
-            text: "Users with outdated MFA",
-          },
-          {
-            severity: "ok",
-            affectedCount: 0,
-            totalCount: 0,
-            text: "Users with strong security settings",
-          },
-        ],
-      };
-      return input;
-    },
+    transform: (input) => ({
+      ...input,
+      summaries: withDisabledScopes(input.summaries, isEnabled),
+    }),
   }
 );
 
