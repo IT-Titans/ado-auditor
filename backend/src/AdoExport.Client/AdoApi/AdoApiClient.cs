@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Runtime.Serialization;
 using System.Text;
@@ -25,6 +26,18 @@ public sealed class AdoApiClient : IAdoApiClient
     /// level per request, so this keeps a pathological organization from turning into an unbounded request chain.
     /// </summary>
     public const int MaxGroupsVisitedForOrganizationAdministrators = 300;
+
+    /// <summary>
+    /// Number of user entitlements asked for per request. The endpoint does not have to return every entry in
+    /// one answer, so the list is read in pages until one comes back short.
+    /// </summary>
+    public const int UserEntitlementsPageSize = 100;
+
+    /// <summary>
+    /// Upper bound for the pages of user entitlements, so that an endpoint that keeps answering with full pages
+    /// cannot turn into an unbounded request chain.
+    /// </summary>
+    public const int MaxUserEntitlementPages = 1000;
 
     private const string ApiVersion = "7.1-preview.1";
 
@@ -198,21 +211,55 @@ public sealed class AdoApiClient : IAdoApiClient
     {
         var clientConfig = await GetClientConfigAsync().ConfigureAwait(false);
 
-        _logger.LogTrace("Requesting all user entitlements");
+        var userEntitlements = new List<UserEntitlementsDto>();
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
 
-        var responseContent = await RequestAsync(
-            QueryHelpers.BuildUrlWithQueryString(
-                $"https://vsaex.dev.azure.com/{clientConfig.OrganizationName}/_apis/userentitlements",
-                new Dictionary<string, string?>
-                {
-                    { "api-version", ApiVersion},
-                }))
-            .ConfigureAwait(false);
+        for (var page = 0; ; page++)
+        {
+            if (page >= MaxUserEntitlementPages)
+            {
+                // Stopping silently would drop users from the audit; say so instead.
+                _logger.LogWarning(
+                    "Stopped reading user entitlements after {Limit} pages, the list of users may be incomplete",
+                    MaxUserEntitlementPages);
+                break;
+            }
 
-        var userEntitlementsResponse = JsonSerializer.Deserialize<GetAllUserEntitlementsResponseDto>(responseContent) ??
-               throw new SerializationException("Failed to deserialize all user entitlements");
+            _logger.LogTrace("Requesting user entitlements, page {Page}", page);
 
-        return userEntitlementsResponse.Value;
+            // In this version of the API the list is paged by offset: "top" and "skip".
+            var responseContent = await RequestAsync(
+                QueryHelpers.BuildUrlWithQueryString(
+                    $"https://vsaex.dev.azure.com/{clientConfig.OrganizationName}/_apis/userentitlements",
+                    new Dictionary<string, string?>
+                    {
+                        { "top", UserEntitlementsPageSize.ToString(CultureInfo.InvariantCulture) },
+                        { "skip", (page * UserEntitlementsPageSize).ToString(CultureInfo.InvariantCulture) },
+                        { "api-version", ApiVersion},
+                    }))
+                .ConfigureAwait(false);
+
+            var userEntitlementsResponse = JsonSerializer.Deserialize<GetAllUserEntitlementsResponseDto>(responseContent) ??
+                   throw new SerializationException("Failed to deserialize all user entitlements");
+
+            var entries = userEntitlementsResponse.Value ?? [];
+            var newEntries = entries.Where(entry => entry.Id is null || seenIds.Add(entry.Id)).ToArray();
+            userEntitlements.AddRange(newEntries);
+
+            if (entries.Length < UserEntitlementsPageSize)
+            {
+                break;
+            }
+
+            if (newEntries.Length == 0)
+            {
+                // A full page without a single new entry means the offset was ignored; asking again would never end.
+                _logger.LogWarning("The user entitlements endpoint returned the same page twice, stopped reading at page {Page}", page);
+                break;
+            }
+        }
+
+        return userEntitlements.ToArray();
     }
 
     /// <inheritdoc />

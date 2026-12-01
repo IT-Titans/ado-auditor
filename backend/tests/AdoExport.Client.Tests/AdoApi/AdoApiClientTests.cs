@@ -88,7 +88,7 @@ public class AdoApiClientTests
         await Create(handler).SearchUserEntitlementsAsync(Ct);
 
         handler.Requests.Single().Url.Should()
-            .Be("https://vsaex.dev.azure.com/contoso/_apis/userentitlements?api-version=7.1-preview.1");
+            .Be("https://vsaex.dev.azure.com/contoso/_apis/userentitlements?top=100&skip=0&api-version=7.1-preview.1");
     }
 
     [Test]
@@ -248,6 +248,87 @@ public class AdoApiClientTests
 
         result.Should().ContainSingle().Which.Id.Should().Be("e-9");
         result[0].User.Descriptor.Should().Be("aad.nine");
+    }
+
+    // Answers like the endpoint: `total` entries exist, and each answer is the slice that "top" and "skip" ask for.
+    private static StubHttpMessageHandler EntitlementPages(int total, bool ignoreSkip = false)
+        => new(r =>
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(new Uri(r.Url).Query);
+            var top = int.Parse(query["top"]!, System.Globalization.CultureInfo.InvariantCulture);
+            var skip = ignoreSkip ? 0 : int.Parse(query["skip"]!, System.Globalization.CultureInfo.InvariantCulture);
+            var entries = Enumerable.Range(skip, Math.Max(0, Math.Min(top, total - skip)))
+                .Select(i => $$$"""{"id":"e-{{{i}}}","user":{"descriptor":"aad.{{{i}}}"}}""")
+                .ToArray();
+            return StubHttpMessageHandler.JsonResponse($$"""{"count":{{entries.Length}},"value":[{{string.Join(",", entries)}}]}""");
+        });
+
+    private static int[] SkipValues(StubHttpMessageHandler handler)
+        => handler.Requests
+            .Select(r => int.Parse(System.Web.HttpUtility.ParseQueryString(new Uri(r.Url).Query)["skip"]!, System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+
+    [Test]
+    public async Task SearchUserEntitlements_reads_page_after_page_until_one_comes_back_short()
+    {
+        var handler = EntitlementPages(total: 203);
+
+        var result = await Create(handler).SearchUserEntitlementsAsync(Ct);
+
+        result.Select(e => e.Id).Should().Equal(Enumerable.Range(0, 203).Select(i => $"e-{i}"));
+        SkipValues(handler).Should().Equal(0, 100, 200);
+    }
+
+    [Test]
+    public async Task SearchUserEntitlements_asks_once_more_when_the_last_page_is_exactly_full()
+    {
+        var handler = EntitlementPages(total: 200);
+
+        var result = await Create(handler).SearchUserEntitlementsAsync(Ct);
+
+        result.Should().HaveCount(200);
+        SkipValues(handler).Should().Equal(0, 100, 200);
+    }
+
+    [Test]
+    public async Task SearchUserEntitlements_stops_when_the_endpoint_returns_the_same_page_again()
+    {
+        var handler = EntitlementPages(total: 500, ignoreSkip: true);
+
+        var result = await Create(handler).SearchUserEntitlementsAsync(Ct);
+
+        result.Select(e => e.Id).Should().Equal(Enumerable.Range(0, 100).Select(i => $"e-{i}"));
+        handler.Requests.Should().HaveCount(2);
+    }
+
+    [Test]
+    public async Task SearchUserEntitlements_stops_after_the_bound_and_keeps_what_it_found()
+    {
+        var pages = AdoApiClient.MaxUserEntitlementPages;
+        var handler = EntitlementPages(total: (pages + 5) * AdoApiClient.UserEntitlementsPageSize);
+
+        var result = await Create(handler).SearchUserEntitlementsAsync(Ct);
+
+        result.Should().HaveCount(pages * AdoApiClient.UserEntitlementsPageSize);
+        handler.Requests.Should().HaveCount(pages);
+    }
+
+    [Test]
+    public async Task SearchUserEntitlements_treats_a_missing_value_array_as_an_empty_page()
+    {
+        var result = await Create(StubHttpMessageHandler.Json("""{"count":0}""")).SearchUserEntitlementsAsync(Ct);
+
+        result.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task SearchUserEntitlements_keeps_entries_without_an_id()
+    {
+        const string json = """{"count":2,"value":[{"user":{"descriptor":"aad.one"}},{"user":{"descriptor":"aad.two"}}]}""";
+
+        var result = await Create(StubHttpMessageHandler.Json(json)).SearchUserEntitlementsAsync(Ct);
+
+        result.Select(e => e.User.Descriptor).Should().Equal("aad.one", "aad.two");
     }
 
     [Test]
