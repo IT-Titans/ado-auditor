@@ -1,14 +1,8 @@
-﻿volumes:
-  redis-data:
-    driver: local
-
-services:
+﻿services:
   api:
     image: adoexport.api:latest
     build:
       context: ./backend
-    depends_on:
-      - redis
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - AZURECOMMUNICATIONSERVICE__CONNECTIONSTRING=${AZURECOMMUNICATIONSERVICE__CONNECTIONSTRING:?error}
@@ -23,8 +17,6 @@ services:
       - ERRORREPORTS__SENDER=${ERRORREPORTS__SENDER:?error}
       - ERRORREPORTS__RECEIVER=${ERRORREPORTS__RECEIVER:?error}
       - CACHES__CACHEEXPIRY=${CACHES__CACHEEXPIRY:?error}
-      - CACHES__CACHETYPE=${CACHES__CACHETYPE:?error}
-      - REDISCACHE__CONFIGURATION=${REDISCACHE__CONFIGURATION:?error}
       - RATELIMITING__TRUSTEDPROXYKEY=${RATELIMITING__TRUSTEDPROXYKEY:-}
     ports:
       - 8080:8080
@@ -39,13 +31,3 @@ services:
       - NUXT_PUBLIC_AUDIT_EXPIRE_TIME=${NUXT_PUBLIC_AUDIT_EXPIRE_TIME:?error}
     ports:
       - 8081:80
-
-  redis:
-    image: "redis:${REDIS_VERSION:?error}"
-    restart: unless-stopped
-    ports:
-      # Default Redis port. Change in .env file as required.
-      - "${REDIS_PORT:?error}:6379/tcp"
-    volumes:
-      - redis-data:/data
-    command: redis-server --save 60 1 --loglevel warning

@@ -327,7 +327,6 @@ public static class AuditServiceTests
         return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
         {
             CacheExpiry = TimeSpan.FromMinutes(30),
-            CacheType = CacheTypes.Memory,
         });
     }
 

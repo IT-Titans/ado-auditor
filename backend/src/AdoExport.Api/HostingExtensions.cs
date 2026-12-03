@@ -20,16 +20,10 @@ using AdoExport.Common.Services;
 
 using FluentValidation;
 
-using Microsoft.Extensions.Options;
-
-using StackExchange.Redis;
-
 namespace AdoExport.Api;
 
 internal static class HostingExtensions
 {
-    private const int InvalidConfigurationExitCode = -1;
-
     public static WebApplicationBuilder ConfigureServices(this WebApplicationBuilder builder)
     {
         builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
@@ -142,46 +136,14 @@ internal static class HostingExtensions
             .Services
             .AddOptionsWithFluentValidation<CacheConfiguration>(CacheConfiguration.ConfigurationSectionName);
 
-        var cacheType = builder
-            .Configuration
-            .GetRequiredSection(CacheConfiguration.ConfigurationSectionName)
-            .GetValue<CacheTypes?>(nameof(CacheConfiguration.CacheType));
-
-        if (cacheType is null)
-        {
-            Console.WriteLine($"Invalid configuration for '{CacheConfiguration.ConfigurationSectionName}'. Specify a value for '{nameof(CacheConfiguration.CacheType)}'");
-            Environment.Exit(InvalidConfigurationExitCode);
-            return builder;
-        }
+        // Everything cached lives in the memory of this process and nowhere else: the
+        // credentials while an audit collects its data, then the collected data and the
+        // audit compiled from it until they expire.
+        builder.Services.AddSingleton<ICachingService, InMemoryCachingService>();
 
         builder.Services.AddSingleton<IAuditCache, AuditCache>();
         builder.Services.AddSingleton<IUserDataCache, UserDataCache>();
         builder.Services.AddSingleton<ICreateAuditDataCache, CreateAuditDataCache>();
-
-        builder.Services.AddSingleton<IInMemoryCachingService, InMemoryCachingService>();
-
-        switch (cacheType)
-        {
-            case CacheTypes.Memory:
-                builder.Services.AddSingleton<ICachingService, InMemoryCachingService>();
-                break;
-
-            case CacheTypes.Redis:
-                builder
-                    .Services
-                    .AddOptionsWithFluentValidation<RedisCacheConfiguration>(RedisCacheConfiguration.ConfigurationSectionName);
-
-                builder.Services.AddSingleton<IConnectionMultiplexer>(services =>
-                {
-                    var redisConfig = services.GetRequiredService<IOptions<RedisCacheConfiguration>>();
-                    return ConnectionMultiplexer.Connect(redisConfig.Value.Configuration);
-                });
-                builder.Services.AddSingleton<ICachingService, RedisCachingService>();
-                break;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(cacheType), cacheType, "Unknown cache type");
-        }
 
         return builder;
     }

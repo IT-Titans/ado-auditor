@@ -36,6 +36,5 @@
     <PackageVersion Include="QuestPDF" Version="2025.12.4" />
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
-    <PackageVersion Include="StackExchange.Redis" Version="2.13.23" />
   </ItemGroup>
 </Project>
