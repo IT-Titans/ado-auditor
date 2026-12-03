@@ -6,11 +6,11 @@ namespace AdoExport.Api.Services.Caching;
 
 public class UserDataCache : IUserDataCache
 {
-    private readonly IInMemoryCachingService _cachingService;
+    private readonly ICachingService _cachingService;
 
     private readonly IOptions<CacheConfiguration> _cacheOptions;
 
-    public UserDataCache(IInMemoryCachingService cachingService, IOptions<CacheConfiguration> cacheOptions)
+    public UserDataCache(ICachingService cachingService, IOptions<CacheConfiguration> cacheOptions)
     {
         Guard.IsNotNull(cachingService);
         Guard.IsNotNull(cacheOptions);

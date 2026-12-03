@@ -56,7 +56,7 @@ public static class AuditCacheTests
         {
             var fixture = CreateFixture();
 
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
 
             var cacheConfiguration = CreateCacheConfiguration();
             fixture.Inject(cacheConfiguration);
@@ -110,7 +110,7 @@ public static class AuditCacheTests
 
             var key = fixture.Create<string>();
 
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<Audit?>(It.Is<string>(v => v.Contains(key))))
                 .ReturnsAsync((Audit?)null);
@@ -132,7 +132,7 @@ public static class AuditCacheTests
             var key = fixture.Create<string>();
             var data = CreateAudit();
 
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<Audit?>(It.Is<string>(v => v.Contains(key))))
                 .ReturnsAsync(data);
@@ -167,7 +167,6 @@ public static class AuditCacheTests
         return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
         {
             CacheExpiry = TimeSpan.FromMinutes(30),
-            CacheType = CacheTypes.Memory,
         });
     }
 

@@ -64,7 +64,6 @@ public sealed class RateLimitedApiFactory : WebApplicationFactory<Program>
                 ["ErrorReports:Sender"] = "DoNotReply@example.com",
                 ["ErrorReports:Receiver"] = "errors@example.com",
                 ["AzureCommunicationService:ConnectionString"] = "endpoint=https://example.communication.azure.com/;accesskey=dGVzdA==",
-                ["Caches:CacheType"] = "Memory",
                 ["Caches:CacheExpiry"] = "00:30:00",
 
                 ["RateLimiting:Enabled"] = "true",
