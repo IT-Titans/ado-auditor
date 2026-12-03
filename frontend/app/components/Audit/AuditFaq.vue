@@ -46,8 +46,8 @@ const faqSections = ref<AccordionItem[]>([
       </template>
       <template #trustUs>
         <p class="prose max-w-none">We use your personal access token to securely access limited parts of your Azure DevOps organization using official API endpoints. We make it transparent for you to see which endpoints we use in our <ULink to="/docs/pat-generation#set-custom-scopes" inactive-class="text-primary">documentation</ULink></p>
-        <p class="prose max-w-none">We do not store your personal access token, and we do not share it with anyone.</p>
-        <p class="prose max-w-none">The only data we store is the compiled result of the audit. This information is stored in-memory for {{ formattedExpiredAfter }}. After that, all data are deleted.</p>
+        <p class="prose max-w-none">We do not store your personal access token, and we do not share it with anyone. It is held in the memory of our server only while the audit reads the data from your organization, and it is discarded as soon as that is done.</p>
+        <p class="prose max-w-none">What we keep is the data the audit read from your organization and the result compiled from it. Both are held in memory for {{ formattedExpiredAfter }}. After that, they are deleted.</p>
       </template>
     </UAccordion>
   </div>
