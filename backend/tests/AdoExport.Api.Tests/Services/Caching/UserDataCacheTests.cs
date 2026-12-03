@@ -71,7 +71,7 @@ public static class UserDataCacheTests
             var key = fixture.Create<string>();
             var data = CreateUserCredentials();
             
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
 
             var cacheConfiguration = CreateCacheConfiguration();
             fixture.Inject(cacheConfiguration);
@@ -126,7 +126,7 @@ public static class UserDataCacheTests
 
             var key = fixture.Create<string>();
             
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
                 .ReturnsAsync((UserCredentials?)null);
@@ -149,7 +149,7 @@ public static class UserDataCacheTests
             var key = fixture.Create<string>();
             var data = CreateUserCredentials();
             
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
                 .ReturnsAsync(data);
@@ -202,7 +202,7 @@ public static class UserDataCacheTests
             var key = fixture.Create<string>();
             var data = CreateUserCredentials();
             
-            var cachingServiceMock = fixture.Freeze<Mock<IInMemoryCachingService>>();
+            var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
                 .ReturnsAsync(data);
@@ -231,7 +231,6 @@ public static class UserDataCacheTests
         return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
         {
             CacheExpiry = TimeSpan.FromMinutes(30),
-            CacheType = CacheTypes.Memory,
         });
     }
 

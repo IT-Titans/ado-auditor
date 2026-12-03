@@ -179,7 +179,6 @@ public class ScopedUserCredentialsBearerTests
         return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
         {
             CacheExpiry = TimeSpan.FromSeconds(10),
-            CacheType = CacheTypes.Memory,
         });
     }
 

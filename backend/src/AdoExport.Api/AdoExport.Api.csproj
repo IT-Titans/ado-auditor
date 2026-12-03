@@ -15,7 +15,6 @@
         <PackageReference Include="QuestPDF" />
         <PackageReference Include="Riok.Mapperly" />
         <PackageReference Include="Scalar.AspNetCore" />
-        <PackageReference Include="StackExchange.Redis" />
     </ItemGroup>
 
     <ItemGroup>

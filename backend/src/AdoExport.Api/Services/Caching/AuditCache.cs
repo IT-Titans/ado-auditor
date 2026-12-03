@@ -7,11 +7,11 @@ namespace AdoExport.Api.Services.Caching;
 
 public class AuditCache : IAuditCache
 {
-    private readonly IInMemoryCachingService _cachingService;
+    private readonly ICachingService _cachingService;
 
     private readonly IOptions<CacheConfiguration> _cacheOptions;
 
-    public AuditCache(IInMemoryCachingService cachingService, IOptions<CacheConfiguration> cacheOptions)
+    public AuditCache(ICachingService cachingService, IOptions<CacheConfiguration> cacheOptions)
     {
         Guard.IsNotNull(cachingService);
         Guard.IsNotNull(cacheOptions);

@@ -6,9 +6,9 @@ using Microsoft.Extensions.Options;
 namespace AdoExport.Api.Services.Caching;
 
 /// <summary>
-/// An implementation of <see cref="ICachingService" /> using Redis directly.
+/// An implementation of <see cref="ICachingService" /> that keeps the values in the memory of the process.
 /// </summary>
-public class InMemoryCachingService : ICachingService, IInMemoryCachingService
+public class InMemoryCachingService : ICachingService
 {
     private readonly ILogger<InMemoryCachingService> _logger;
 
