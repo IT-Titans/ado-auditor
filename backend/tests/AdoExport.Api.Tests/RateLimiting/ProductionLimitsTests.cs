@@ -22,10 +22,10 @@ namespace AdoExport.Api.Tests.RateLimiting;
 /// from.
 /// </summary>
 /// <remarks>
-/// Production is deployed from main and gets raised limits for as long as all visitors
-/// share one budget. Everything else, the dev environment included, must keep the strict
-/// defaults. The host here reads the settings files that ship with the application, so
-/// these cases fail when someone changes a value in one of them without meaning to.
+/// Every image runs with the strict defaults, the one built from main included. Production
+/// had raised limits from 1.3.0 until December 2026, for as long as all visitors shared one budget.
+/// The host here reads the settings files that ship with the application, so these cases
+/// fail when someone changes a value in one of them without meaning to.
 /// </remarks>
 public class ProductionLimitsTests
 {
@@ -36,18 +36,6 @@ public class ProductionLimitsTests
             new { acceptedDataPolicy = true, email = "someone@example.com", message = "Is the audit result cached anywhere?" });
 
         return response.StatusCode;
-    }
-
-    [Test]
-    public void AnImageBuiltFromMainRunsWithTheRaisedLimits()
-    {
-        using var factory = new ShippedSettingsApiFactory(branch: "main");
-
-        var limits = factory.Services.GetRequiredService<IOptions<RateLimitingConfiguration>>().Value;
-
-        limits.AuditPermitLimit.Should().Be(60);
-        limits.MailPermitLimit.Should().Be(20);
-        limits.GlobalPermitLimit.Should().Be(3000);
     }
 
     [Test]
@@ -66,7 +54,8 @@ public class ProductionLimitsTests
     [TestCase(null, Description = "a local build")]
     [TestCase("dev", Description = "the dev environment")]
     [TestCase("merge", Description = "a pull request build")]
-    public void EveryOtherImageKeepsTheStrictDefaults(string? branch)
+    [TestCase("main", Description = "production")]
+    public void EveryImageRunsWithTheStrictDefaults(string? branch)
     {
         using var factory = new ShippedSettingsApiFactory(branch);
 
@@ -77,25 +66,12 @@ public class ProductionLimitsTests
         limits.GlobalPermitLimit.Should().Be(300);
     }
 
-    [Test]
-    public async Task AnImageBuiltFromMainAcceptsTwentyMailsAndRejectsTheNext()
+    [TestCase("main", Description = "production")]
+    [TestCase("dev", Description = "the dev environment")]
+    public async Task AnImageRejectsTheFourthMail(string branch)
     {
         // The options alone would not prove that the limiter uses them.
-        using var factory = new ShippedSettingsApiFactory(branch: "main");
-        using var client = factory.CreateClient();
-
-        for (var attempt = 1; attempt <= 20; attempt++)
-        {
-            (await SendContactRequestAsync(client)).Should().Be(HttpStatusCode.OK, $"request {attempt} is within the production limit");
-        }
-
-        (await SendContactRequestAsync(client)).Should().Be(HttpStatusCode.TooManyRequests);
-    }
-
-    [Test]
-    public async Task AnImageBuiltFromDevRejectsTheFourthMail()
-    {
-        using var factory = new ShippedSettingsApiFactory(branch: "dev");
+        using var factory = new ShippedSettingsApiFactory(branch);
         using var client = factory.CreateClient();
 
         for (var attempt = 1; attempt <= 3; attempt++)
@@ -107,7 +83,7 @@ public class ProductionLimitsTests
     }
 
     [Test]
-    public void TheProductionFileChangesTheThreeLimitsAndNothingElse()
+    public void TheProductionFileOverridesNothing()
     {
         // The file is loaded into production unseen by anyone at deployment time. A
         // setting slipped into it would go live the same way.
@@ -116,18 +92,7 @@ public class ProductionLimitsTests
             File.ReadAllText(path),
             new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip });
 
-        document.RootElement.EnumerateObject().Select(property => property.Name)
-            .Should().Equal("RateLimiting");
-        document.RootElement.GetProperty("RateLimiting").EnumerateObject().Select(property => property.Name)
-            .Should().BeEquivalentTo("AuditPermitLimit", "MailPermitLimit", "GlobalPermitLimit");
-    }
-
-    [Test]
-    public void TheProductionFileSaysThatItIsTemporary()
-    {
-        var path = Path.Combine(ShippedSettingsApiFactory.ApplicationDirectory, "appsettings.branch.main.json");
-
-        File.ReadAllText(path).Should().Contain("TEMPORARY").And.Contain("RATELIMITING__TRUSTEDPROXYKEY");
+        document.RootElement.EnumerateObject().Should().BeEmpty();
     }
 
     /// <summary>
