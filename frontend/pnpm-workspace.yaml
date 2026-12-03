@@ -13,3 +13,7 @@ overrides:
   "js-beautify>glob": 14.0.6
   "editorconfig>minimatch": 11.0.9
   "readdir-glob>minimatch": 11.0.9
+  # tar 8 is a new API, and node-pre-gyp 2.0.3 is written for tar 7: its install, package
+  # and testpackage commands do not work with this entry. Nothing here runs them. The
+  # build only asks node-pre-gyp where a prebuilt binary would be, which needs no tar.
+  "@mapbox/node-pre-gyp>tar": 8.1.0
