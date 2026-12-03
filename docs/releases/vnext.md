@@ -2,6 +2,7 @@
 
 ## What's Changed
 
+- The rate limits of the hosted service count every visitor alone. The raised limits that all visitors shared since 1.3.0 are gone: five audit starts, three mails and 300 requests per ten minutes now apply to each visitor
 - Removed the ASP.NET Core 2 package `Microsoft.AspNetCore.Http.Abstractions` from the client project. The query strings of the requests to Azure DevOps are built with the same encoder as before and are unchanged
 - The README says what ADO Auditor does, what it audits and how to start it locally. Two errors in the development guides are corrected
 
