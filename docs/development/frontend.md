@@ -75,7 +75,10 @@ pnpm vitest run --coverage
 `pnpm typecheck` checks `app/`, `server/` and `shared/` as separate TypeScript projects,
 each against its own environment. Coverage is measured over the logic in
 `app/composables`, `app/utils`, `app/middleware`, `app/lib` and `server`; below 90 % the
-test run fails.
+test run fails. The three forms in `app/components/form` are measured as well and have a
+threshold of their own, also 90 %. Other components are not measured: what they compute
+belongs in `app/utils` or `app/composables`, where the gate applies, and the component keeps
+the template.
 
 ## Tests
 

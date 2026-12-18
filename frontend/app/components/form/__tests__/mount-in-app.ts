@@ -8,15 +8,21 @@ const mounted: Mounted[] = [];
 
 /**
  * Mounts a component inside UApp, which supplies the tooltip and toast providers the forms need.
+ * `props` are handed to the component, event handlers as `onClose` and so on. An `errorHandler`
+ * receives what a handler of the component throws; without one, Vue rethrows it.
  *
  * The icon component is stubbed: the real one asks the icon API for each icon and keeps retry
  * timers alive that outlive the test file. Every wrapper is unmounted after its test, which
  * also stops the toast timer a successful submit starts.
  */
-export async function mountInApp(component: Component): Promise<Mounted> {
+export async function mountInApp(
+  component: Component,
+  props: Record<string, unknown> = {},
+  errorHandler?: (error: unknown) => void
+): Promise<Mounted> {
   const wrapper = await mountSuspended(
-    { render: () => h(UApp, {}, { default: () => h(component) }) },
-    { attachTo: document.body, global: { stubs: { UIcon: true } } }
+    { render: () => h(UApp, {}, { default: () => h(component, props) }) },
+    { attachTo: document.body, global: { stubs: { UIcon: true }, config: { errorHandler } } }
   );
   mounted.push(wrapper);
   return wrapper;

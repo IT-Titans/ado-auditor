@@ -64,16 +64,13 @@ const activeTab = computed({
 });
 
 
-const overallTotalSummarySeverity = computed<Severity | undefined>(() => {
-  const summaries = [data.value?.patsSummary, data.value?.groupsSummary, data.value?.projectsSummary];
-
-  for (const summary of summaries) {
-    if (summary && summary.totalCriticals > 0) return  'critical';
-    if (summary && summary.totalWarnings > 0) return 'warning';
-    if (summary && summary.totalOks > 0) return 'ok';
-  }
-  return undefined;
-})
+const overallTotalSummarySeverity = computed<Severity | undefined>(() =>
+  overallSummarySeverity([
+    data.value?.patsSummary,
+    data.value?.groupsSummary,
+    data.value?.projectsSummary,
+  ])
+);
 
 const accordionItems = computed(() => ([
   {
@@ -98,52 +95,13 @@ const accordionItems = computed(() => ([
 
 const activeSection = ref(["0"]);
 
-const breadcrumbs = computed(() => [
-  {
-    icon: usedIcons.home,
-    to: linkTemplates.audit.overview(auditId),
-  },
-  {
-    label: "Users",
-    icon: usedIcons.users.default,
-    to: linkTemplates.audit.users.overview(auditId),
-  },
-  {
-    label: `User: ${data?.value?.user.userName}`,
-    to: linkTemplates.audit.users.user(auditId, data.value?.user.id ?? "#"),
-  },
-]);
+const breadcrumbs = computed(() => userBreadcrumbs(auditId, data.value?.user));
 
-const pageTitle = computed(() => {
-  return data && data.value ? `User: ${data.value.user.userName}` : "";
-});
+const pageTitle = computed(() => userPageTitle(data.value?.user));
 
-const totalRulesCounts = computed(() => {
-  const totals: SummaryCounts = {
-    totalCriticals: 0,
-    totalWarnings: 0,
-    totalOks: 0,
-  };
-
-  if (data.value) {
-    for (const rule of data.value.rules) {
-      switch (rule.severity) {
-        case "critical":
-          totals.totalCriticals += 1;
-          break;
-        case "warning":
-          totals.totalWarnings += 1;
-          break;
-        case "ok":
-          totals.totalOks += 1;
-          break;
-      }
-    }
-  }
-  return totals;
-});
-
-
+const totalRulesCounts = computed(() =>
+  countRulesBySeverity(data.value?.rules ?? [])
+);
 </script>
 
 <template>

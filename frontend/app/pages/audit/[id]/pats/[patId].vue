@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { usedIcons } from "~/constants/icons";
-
 definePageMeta({
   layout: "audit-default",
   title: "PAT Detail",
@@ -41,24 +39,8 @@ const createdAt = useTimeAgo(data.value?.pat.createdAt || "");
 
 const expiredIn = useTimeAgo(data.value?.pat.expiresIn || "");
 
-const breadcrumbs = computed(() => [
-  {
-    icon: usedIcons.home,
-    to: linkTemplates.audit.overview(auditId),
-  },
-  {
-    label: "PATs",
-    icon: usedIcons.pats.default,
-    to: linkTemplates.audit.pats.overview(auditId),
-  },
-  {
-    label: `PAT: ${data?.value?.pat.name}`,
-    to: linkTemplates.audit.pats.pat(auditId, data.value?.pat.id ?? ""),
-  },
-]);
-const pageTitle = computed(() => {
-  return data && data.value ? `PAT: ${data.value.pat.name}` : "";
-});
+const breadcrumbs = computed(() => patBreadcrumbs(auditId, data.value?.pat));
+const pageTitle = computed(() => patPageTitle(data.value?.pat));
 </script>
 
 <template>
@@ -95,12 +77,7 @@ const pageTitle = computed(() => {
               <Label class="font-semibold">Created By:</Label>
               <ULink
                 v-if="data?.pat.user"
-                :to="
-                  '/audit/' +
-                  $route.params.id +
-                  '/users/' +
-                  data.pat.user.userId
-                "
+                :to="patCreatorLink($route.params.id, data.pat.user)"
                 class="text-sm"
                 >{{ data.pat.user.userName }}</ULink
               >
