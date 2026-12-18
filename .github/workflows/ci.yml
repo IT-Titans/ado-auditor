@@ -1,9 +1,10 @@
 # CI of this repository: what a change has to pass before it can be merged.
 #
-# It runs the checks of the Test stage in azure-pipelines.yml and builds both images
-# without publishing them. Nothing here needs a secret, so the workflow also runs for
-# pull requests from forks. Azure Pipelines does not run for pull requests; it builds
-# and deploys what has been merged into dev and main.
+# It runs the checks of the Test stage in azure-pipelines.yml, builds both images
+# without publishing them and checks that they do not run as root. Nothing here needs a
+# secret, so the workflow also runs for pull requests from forks. Azure Pipelines does
+# not run for pull requests; it builds and deploys what has been merged into dev and
+# main.
 #
 # The checks appear as "Backend", "Frontend" and "Images". The rulesets of dev and main
 # require all three.
@@ -149,7 +150,39 @@ jobs:
       # "ci" names no appsettings.branch.<branch>.json, so the image runs with the
       # defaults, like one built for a pull request did in Azure Pipelines.
       - name: Build the backend image
-        run: docker build --build-arg ADOAUDITOR_BUILD_BRANCH=ci --file backend/Dockerfile backend
+        run: docker build --build-arg ADOAUDITOR_BUILD_BRANCH=ci --tag ado-auditor-backend:ci --file backend/Dockerfile backend
 
       - name: Build the frontend image
-        run: docker build --file frontend/Dockerfile frontend
+        run: docker build --tag ado-auditor-frontend:ci --file frontend/Dockerfile frontend
+
+      # The check asks the images themselves, so it also fails when a later change to a
+      # Dockerfile drops the USER instruction or a new base image runs as root.
+      - name: Check that neither image runs as root
+        run: |
+          for image in ado-auditor-backend:ci ado-auditor-frontend:ci; do
+            uid="$(docker run --rm --entrypoint id "$image" -u)"
+            echo "$image runs as uid $uid"
+            if [ "$uid" = "0" ]; then
+              echo "::error::$image runs as root"
+              exit 1
+            fi
+          done
+
+      # The frontend has to bind to port 80 and read its files as the unprivileged user.
+      # Starting it and asking for the start page shows both. The backend address points
+      # nowhere; the start page does not need it.
+      - name: Check that the frontend answers as the unprivileged user
+        run: |
+          docker run --detach --name frontend --publish 8080:80 \
+            --env NUXT_API_URL=http://127.0.0.1:9 \
+            --env NUXT_PUBLIC_AUDIT_EXPIRE_TIME=30 \
+            ado-auditor-frontend:ci
+          status=000
+          for attempt in $(seq 1 30); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/ || true)"
+            if [ "$status" = "200" ]; then break; fi
+            sleep 1
+          done
+          docker logs frontend
+          echo "The start page answered $status"
+          [ "$status" = "200" ]
