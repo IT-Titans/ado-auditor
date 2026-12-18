@@ -2,13 +2,16 @@ using System.Net;
 using System.Text;
 
 using AdoExport.Api.Services;
+using AdoExport.Api.Tests.Hosting;
 using AdoExport.Client.AdoApi;
 using AdoExport.Client.AdoApi.Models;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 
@@ -88,6 +91,8 @@ public class AdoApiWiringTests
         Dictionary<string, string?> settings,
         Func<HttpRequestMessage, HttpResponseMessage> azureDevOps) : WebApplicationFactory<Program>
     {
+        private readonly StartGate _gate = new();
+
         public async Task<UserDto[]> GetAllUsersAsync()
         {
             using var scope = Services.CreateScope();
@@ -99,9 +104,14 @@ public class AdoApiWiringTests
                     provider.GetRequiredService<IAdoApiClient>().GetAllUsersAsync(CancellationToken.None)));
         }
 
+        // One test expects the start to fail, and the gate makes it see why.
+        protected override IHost CreateHost(IHostBuilder builder) => _gate.Start(builder);
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Production");
+
+            builder.ConfigureTestServices(_gate.Register);
 
             builder.ConfigureAppConfiguration((_, configuration) =>
             {
