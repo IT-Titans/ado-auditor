@@ -43,10 +43,19 @@ public class PatDetailsSectionComponent : IComponent
                                     .Item()
                                     .Component(new DetailLabelComponent(Properties.Reports.Pat_Label_Scopes, string.Join(' ', _model.Scopes)));
 
-                                column
-                                    .Item()
-                                    .SectionLink(Sections.UserOverviewSectionId(_model.User.UserId))
-                                    .Component(new DetailLabelComponent(Properties.Reports.Pat_Label_CreatedBy, _model.User.Name));
+                                if (_model.User is { } user)
+                                {
+                                    column
+                                        .Item()
+                                        .SectionLink(Sections.UserOverviewSectionId(user.UserId))
+                                        .Component(new DetailLabelComponent(Properties.Reports.Pat_Label_CreatedBy, user.Name));
+                                }
+                                else
+                                {
+                                    column
+                                        .Item()
+                                        .Component(new DetailLabelComponent(Properties.Reports.Pat_Label_CreatedBy, Properties.Reports.Pat_Unknown_Owner));
+                                }
                             });
                         row.ConstantItem(4);
                         row

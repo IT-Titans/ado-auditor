@@ -11,7 +11,7 @@ public class PatDetailsDto
     public required string Name { get; init; }
 
     [JsonPropertyName("user")]
-    public required PatDetailsUserDto User { get; init; }
+    public required PatDetailsUserDto? User { get; init; }
 
     [JsonPropertyName("scopes")]
     public required string[] Scopes { get; init; }

@@ -123,6 +123,31 @@ public class ReportComponentTests
     }
 
     [Test]
+    public void PatTableRendersATokenWithoutAnOwnerAndLinksNoUser()
+    {
+        var pats = new[]
+        {
+            ReportTestData.Pat("p1", "Token", userId: "owner-9"),
+            ReportTestData.Pat("p2", "Orphaned token", hasOwner: false),
+        };
+
+        var pdf = Render(new PatTableComponent(pats, showUser: true));
+
+        PdfInspector.LooksLikePdf(pdf).Should().BeTrue();
+        PdfInspector.LinkTargets(pdf).Should().Contain(["pat-p1", "pat-p2", "user-owner-9"]);
+        PdfInspector.LinkTargets(pdf).Should().NotContain(target => target.StartsWith("user-") && target != "user-owner-9");
+    }
+
+    [Test]
+    public void PatDetailsRenderForATokenWithoutAnOwnerAndLinkNoUser()
+    {
+        var pdf = Render(new PatDetailsSectionComponent(ReportTestData.Pat("p1", "Token", hasOwner: false)));
+
+        PdfInspector.LooksLikePdf(pdf).Should().BeTrue();
+        PdfInspector.LinkTargets(pdf).Should().NotContain(target => target.StartsWith("user-"));
+    }
+
+    [Test]
     public void PatSectionRendersWithAndWithoutRules()
     {
         var pat = ReportTestData.Pat("p1", "Token");

@@ -122,6 +122,21 @@ public class RulesControllerTests : ControllerTestBase
     }
 
     [Test]
+    public async Task GetPatsByRule_ListsATokenWhoseOwnerCannotBeFoundWithANullUser()
+    {
+        var auditId = await Factory.SeedAuditAsync(TestAuditData.Create(firstPatOwnerUnresolvable: true));
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.GetAsync($"/api/rules/pats/{TestAuditData.PatAppScopeRuleId}?auditId={auditId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var items = (await ReadJsonAsync(response)).GetProperty("rule").GetProperty("items").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("id").GetString()!);
+        items[TestAuditData.FirstPatId].GetProperty("user").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        items[TestAuditData.SecondPatId].GetProperty("user").GetProperty("userName").GetString().Should().Be("Bob");
+    }
+
+    [Test]
     public async Task GetPatsByRule_ForRuleThatDoesNotExist_ReturnsNotFound()
     {
         var auditId = await Factory.SeedAuditAsync();

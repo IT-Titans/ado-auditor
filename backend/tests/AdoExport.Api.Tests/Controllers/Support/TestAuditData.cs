@@ -43,7 +43,7 @@ public sealed class TestAuditData
 
     public required CreateAuditData CreateAuditData { get; init; }
 
-    public static TestAuditData Create(Guid? auditId = null)
+    public static TestAuditData Create(Guid? auditId = null, bool firstPatOwnerUnresolvable = false)
     {
         var metadata = new AuditMetadata()
         {
@@ -110,11 +110,13 @@ public sealed class TestAuditData
                     CreateEntitlement(alice, "active"),
                     CreateEntitlement(bob, "disabled"),
                 ],
-                PrivateSessionTokenDetailsWithUser =
-                [
-                    new SessionTokenWithUser() { SessionToken = firstPat, User = alice },
-                    new SessionTokenWithUser() { SessionToken = secondPat, User = bob },
-                ],
+                PrivateSessionTokenDetailsWithUser = firstPatOwnerUnresolvable
+                    ? [new SessionTokenWithUser() { SessionToken = secondPat, User = bob }]
+                    :
+                    [
+                        new SessionTokenWithUser() { SessionToken = firstPat, User = alice },
+                        new SessionTokenWithUser() { SessionToken = secondPat, User = bob },
+                    ],
                 PublicSessionTokenDetailsWithUser = [],
             },
         };

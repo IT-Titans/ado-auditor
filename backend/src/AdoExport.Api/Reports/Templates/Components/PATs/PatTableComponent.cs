@@ -157,14 +157,23 @@ public class PatTableComponent : IComponent
 
                 if (_showUser)
                 {
-                    table
+                    var userCell = table
                         .Cell()
                         .PreventPageBreak()
                         .PaddingBottom(2)
                         .AlignLeft()
-                        .AlignTop()
-                        .SectionLink(Sections.UserOverviewSectionId(pat.User.UserId))
-                        .Text(pat.User.Name);
+                        .AlignTop();
+
+                    if (pat.User is { } user)
+                    {
+                        userCell
+                            .SectionLink(Sections.UserOverviewSectionId(user.UserId))
+                            .Text(user.Name);
+                    }
+                    else
+                    {
+                        userCell.Text(Properties.Reports.Pat_Unknown_Owner);
+                    }
                 }
 
                 table
