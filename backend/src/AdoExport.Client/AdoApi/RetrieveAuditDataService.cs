@@ -49,9 +49,20 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
                     return Result.Fail(new ExceptionalError("Failed gathering data for audit", e));
             }
         }
+        catch (NonJsonResponseException e)
+        {
+            // Azure DevOps answers a call it does not accept with its HTML sign-in page.
+            return Result.Fail(new InvalidPatError("Azure DevOps answered with a sign-in page instead of data", new ExceptionalError(e)));
+        }
         catch (OperationCanceledException e) when (cancellationToken.IsCancellationRequested)
         {
             return Result.Fail(new RequestWasCanceledError(new ExceptionalError(e)));
+        }
+        catch (OperationCanceledException e)
+        {
+            // Nobody asked for the cancellation, so the HTTP client gave up waiting.
+            _logger.LogWarning(e, "Azure DevOps did not answer in time");
+            return Result.Fail(new AdoRequestTimedOutError("Azure DevOps did not answer in time", new ExceptionalError(e)));
         }
     }
 

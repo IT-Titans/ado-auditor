@@ -146,4 +146,19 @@ describe("FormStartAudit after hydration", () => {
 
     await vi.waitFor(() => expect(wrapper.text()).toContain("Invalid Organization Name or PAT."));
   });
+
+  it("says that Azure DevOps did not answer in time for a 504", async () => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 504 } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps did not answer in time."));
+  });
 });

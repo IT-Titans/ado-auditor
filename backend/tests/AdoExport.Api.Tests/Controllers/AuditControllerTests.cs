@@ -229,6 +229,17 @@ public class AuditControllerTests : ControllerTestBase
     }
 
     [Test]
+    public async Task StartAudit_WhenAzureDevOpsTimesOut_ReturnsGatewayTimeout()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationTimedOut));
+
+        response.StatusCode.Should().Be(HttpStatusCode.GatewayTimeout);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Azure DevOps did not answer in time");
+    }
+
+    [Test]
     public async Task StartAudit_WhenAuditFailsUnexpectedly_ReturnsServerError()
     {
         using var client = Factory.CreateUniqueClient();

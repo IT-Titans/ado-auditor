@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 
 using AdoExport.Client.AdoApi;
 using AdoExport.Client.AdoApi.Errors;
@@ -103,14 +104,55 @@ public class RetrieveAuditDataServiceTests
     }
 
     [Test]
-    public async Task Cancellation_not_requested_by_the_caller_is_not_swallowed()
+    public async Task A_timeout_becomes_AdoRequestTimedOutError_and_not_a_cancellation()
+    {
+        // HttpClient reports its own timeout as a TaskCanceledException while the caller's token is untouched.
+        var client = new Mock<IAdoApiClient>();
+        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TaskCanceledException("http timeout", new TimeoutException()));
+
+        var result = await CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
+
+        result.IsFailed.Should().BeTrue();
+        result.HasError<AdoRequestTimedOutError>().Should().BeTrue();
+        result.RequestWasCanceled().Should().BeFalse();
+    }
+
+    [Test]
+    public async Task A_timeout_from_the_real_client_reaches_the_user_as_AdoRequestTimedOutError()
+    {
+        var handler = new StubHttpMessageHandler(_ => throw new TaskCanceledException("timeout", new TimeoutException()));
+        var client = Create(handler);
+
+        var result = await CreateService(client).GetRawAuditDataAsync(CancellationToken.None);
+
+        result.HasError<AdoRequestTimedOutError>().Should().BeTrue();
+    }
+
+    [Test]
+    public async Task A_non_json_answer_becomes_InvalidPatError()
     {
         var client = new Mock<IAdoApiClient>();
-        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new TaskCanceledException("http timeout"));
+        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new NonJsonResponseException(HttpStatusCode.OK, "text/html"));
 
-        var act = () => CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
+        var result = await CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
 
-        await act.Should().ThrowAsync<TaskCanceledException>();
+        result.HasError<InvalidPatError>().Should().BeTrue();
+        result.HasError<ExceptionalError>().Should().BeTrue("the cause stays attached for the log");
+    }
+
+    [Test]
+    public async Task A_sign_in_page_from_the_real_client_reaches_the_user_as_InvalidPatError()
+    {
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html>Sign in</html>", Encoding.UTF8, "text/html"),
+        });
+
+        var result = await CreateService(Create(handler)).GetRawAuditDataAsync(CancellationToken.None);
+
+        result.HasError<InvalidPatError>().Should().BeTrue();
     }
 
     [Test]

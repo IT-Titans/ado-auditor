@@ -647,11 +647,50 @@ public class AdoApiClientTests
     }
 
     [Test]
-    public async Task Non_json_body_with_success_status_throws_JsonException()
+    public async Task Non_json_body_with_success_status_throws_NonJsonResponseException()
     {
         // What Azure DevOps sends for an unauthenticated call when the sign-in redirect is not suppressed.
         var sut = Create(StubHttpMessageHandler.Json("<html>Sign in</html>", HttpStatusCode.NonAuthoritativeInformation));
 
-        await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<JsonException>();
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<NonJsonResponseException>()).Which;
+
+        exception.StatusCode.Should().Be(HttpStatusCode.NonAuthoritativeInformation);
+        exception.Message.Should().NotContain("Sign in", "the body must not reach a log");
+    }
+
+    [TestCase("text/html", "<html>Sign in</html>")]
+    [TestCase("text/plain", "{\"value\":[]}")]
+    [TestCase("application/xml", "<a/>")]
+    [TestCase("application/json", "  \r\n<!DOCTYPE html><html></html>")]
+    public async Task Answers_that_are_not_json_are_told_apart_by_content_type_and_by_markup(string mediaType, string body)
+    {
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, Encoding.UTF8, mediaType),
+        });
+        var sut = Create(handler);
+
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllGroupsAsync(Ct)).Should().ThrowAsync<NonJsonResponseException>()).Which;
+
+        exception.MediaType.Should().Be(mediaType);
+    }
+
+    [TestCase("application/json")]
+    [TestCase("APPLICATION/JSON")]
+    [TestCase("application/vnd.example+json")]
+    [TestCase(null)]
+    public async Task Json_answers_pass_whatever_the_casing_or_the_suffix_of_the_content_type(string? mediaType)
+    {
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = mediaType is null
+                ? new ByteArrayContent(Encoding.UTF8.GetBytes("""{"count":0,"value":[]}"""))
+                : new StringContent("""{"count":0,"value":[]}""", Encoding.UTF8, mediaType),
+        });
+        var sut = Create(handler);
+
+        var groups = await sut.GetAllGroupsAsync(Ct);
+
+        groups.Should().BeEmpty();
     }
 }
