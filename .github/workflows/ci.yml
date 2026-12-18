@@ -110,8 +110,8 @@ jobs:
       - name: Install dependencies
         run: corepack enable && pnpm install --frozen-lockfile
 
-      # Type check and lint run before the tests. Lint warnings do not fail the step,
-      # only errors do.
+      # Type check and lint run before the tests. Lint warnings fail the step as well
+      # (pnpm lint runs with --max-warnings 0).
       - name: Type check
         run: pnpm typecheck
 

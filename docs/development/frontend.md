@@ -72,6 +72,12 @@ pnpm lint
 pnpm vitest run --coverage
 ```
 
+`pnpm lint` runs ESLint with `--max-warnings 0`, so a warning fails it like an error. The
+rules come from the Nuxt ESLint preset; `eslint.config.mjs` holds the two that are changed
+for this code base, each with its reason. Fix a warning where the rule is right. Where it is
+not, change the rule in `eslint.config.mjs` with a comment, instead of adding an
+`eslint-disable` to a file.
+
 `pnpm typecheck` checks `app/`, `server/` and `shared/` as separate TypeScript projects,
 each against its own environment. Coverage is measured over the logic in
 `app/composables`, `app/utils`, `app/middleware`, `app/lib` and `server`; below 90 % the

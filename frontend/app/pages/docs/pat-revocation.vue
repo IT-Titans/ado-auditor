@@ -68,7 +68,8 @@ const items = ref<NavigationMenuItem[][]>([
             <p>
               2. Select <strong>"Personal access tokens"</strong> from the dropdown.
             </p>
-            <img src="/assets/images/docs/pats/pats-step-1-2.png"
+            <img
+              src="/assets/images/docs/pats/pats-step-1-2.png"
               alt="Shows how to start creating a PAT in Azure DevOps" />
 
             <h3>Choose the Personal Access Token (PAT) to revoke / delete</h3>

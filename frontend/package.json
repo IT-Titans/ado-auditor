@@ -11,7 +11,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "nuxt typecheck",
     "test": "vitest",
     "test:ui": "vitest --ui"

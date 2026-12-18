@@ -101,7 +101,6 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
           statusCode: 500,
           statusMessage: "The service did not answer. Please check your connection and start the audit again.",
         });
-    console.error("Error during form submission:", error);
     return;
   }
 }

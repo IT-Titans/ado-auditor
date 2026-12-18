@@ -30,11 +30,6 @@ export interface BaseApiResult {
   validUntil: string;
 }
 
-export type FaqSection = {
-  question: string;
-  answer: string;
-};
-
 export interface Ring {
   /** Percentage as 0 → 1 (e.g. 0.78 = 78 %) */
   percent: number;

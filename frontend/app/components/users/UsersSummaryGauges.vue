@@ -40,7 +40,7 @@ const display = computed(() => gaugeDisplay(counts.value, props.totals));
           {{ display.text }}
         </span>
       </StatGauge>
-      <StatList :stats></StatList>
+      <StatList :stats />
     </div>
   </UCard>
 </template>
