@@ -36,24 +36,12 @@ public class SessionTokenDto
     [JsonPropertyName("targetAccounts")]
     public List<string>? TargetAccounts { get; set; }
 
-    [JsonPropertyName("token")]
-    public object Token { get; set; }
-
-    [JsonPropertyName("alternateToken")]
-    public object AlternateToken { get; set; }
-
     [JsonPropertyName("isValid")]
     public bool IsValid { get; set; }
 
     [JsonPropertyName("isPublic")]
     public bool IsPublic { get; set; }
 
-    [JsonPropertyName("publicData")]
-    public object PublicData { get; set; }
-
     [JsonPropertyName("source")]
     public object Source { get; set; }
-
-    [JsonPropertyName("claims")]
-    public object Claims { get; set; }
 }

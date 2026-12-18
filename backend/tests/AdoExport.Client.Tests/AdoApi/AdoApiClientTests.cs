@@ -17,6 +17,8 @@ public class AdoApiClientTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
 
+    private static readonly string[] TokenMaterialProperties = ["token", "alternateToken", "publicData", "claims"];
+
     [Test]
     public void Constructor_rejects_null_dependencies()
     {
@@ -221,6 +223,68 @@ public class AdoApiClientTests
         tokens[0].TargetAccounts.Should().Equal("acc-1");
         tokens[1].IsPublic.Should().BeTrue();
         tokens[1].IsValid.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task GetSessionTokenDetails_reads_a_response_with_token_material_but_does_not_keep_it()
+    {
+        const string json = """
+            {"count":1,"value":[{
+              "clientId":"client-1","accessId":"access-1","authorizationId":"auth-1","hostAuthorizationId":"host-1",
+              "userId":"user-1","validFrom":"2026-01-01T00:00:00Z","validTo":"2027-01-01T00:00:00Z",
+              "displayName":"ci-pipeline","scope":"vso.code","targetAccounts":["acc-1"],
+              "token":"MARKER-TOKEN-7f3a","alternateToken":{"value":"MARKER-ALTERNATE-9c1d"},
+              "isValid":true,"isPublic":false,
+              "publicData":{"k":"MARKER-PUBLICDATA-2b8e"},"source":null,
+              "claims":["MARKER-CLAIMS-4d6f"]}]}
+            """;
+        var ada = new UserDto { Descriptor = "aad.ada" };
+
+        var result = await Create(StubHttpMessageHandler.Json(json)).GetSessionTokenDetailsForPersonalAccessTokenAsync([ada], null, Ct);
+
+        result.Should().ContainSingle();
+        var token = result[0].SessionToken;
+        token.ClientId.Should().Be("client-1");
+        token.DisplayName.Should().Be("ci-pipeline");
+        token.Scope.Should().Be("vso.code");
+        token.ValidTo.Should().Be("2027-01-01T00:00:00Z");
+        token.TargetAccounts.Should().Equal("acc-1");
+        token.IsValid.Should().BeTrue();
+
+        // The audit data stays in the memory of the process as this object graph, so it is also written out
+        // the way a serialiser would see it and searched for the markers and the property names.
+        var auditData = new RawAuditData
+        {
+            UserGroupMemberships = new Dictionary<string, GroupDto[]>(),
+            AllUsers = [ada],
+            UsersWithProjectEntitlements = [],
+            PrivateSessionTokenDetailsWithUser = result,
+            PublicSessionTokenDetailsWithUser = [],
+        };
+        var serialised = JsonSerializer.Serialize(auditData);
+
+        serialised.Should().Contain("ci-pipeline");
+        serialised.Should().NotContain("MARKER-");
+        foreach (var name in TokenMaterialProperties)
+        {
+            serialised.Should().NotContainEquivalentOf($"\"{name}\"");
+        }
+    }
+
+    [Test]
+    public void Session_token_types_have_no_member_that_could_hold_token_material()
+    {
+        Type[] types = [typeof(SessionTokenDto), typeof(SessionTokenWithUser), typeof(GetSessionTokenDetailsForPersonalAccessTokenResponseDto)];
+
+        var properties = types.SelectMany(t => t.GetProperties()).ToArray();
+
+        properties.Select(p => p.Name.ToLowerInvariant())
+            .Should().NotContain(TokenMaterialProperties.Select(n => n.ToLowerInvariant()));
+        properties.SelectMany(p => p.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute), false))
+            .Cast<System.Text.Json.Serialization.JsonPropertyNameAttribute>()
+            .Select(a => a.Name)
+            .Should().NotContain(TokenMaterialProperties);
+        properties.Should().NotContain(p => p.IsDefined(typeof(System.Text.Json.Serialization.JsonExtensionDataAttribute), false));
     }
 
     [Test]
