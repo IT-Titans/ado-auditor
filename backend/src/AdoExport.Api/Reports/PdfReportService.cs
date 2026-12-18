@@ -63,7 +63,7 @@ public class PdfReportService : IPdfReportService
             return Result.Ok(new PdfFileInfo()
             {
                 MimeType = System.Net.Mime.MediaTypeNames.Application.Pdf,
-                FileName = $"{pdfDocument.GetMetadata().Title}.pdf",
+                FileName = ReportFileName.Create(auditModel.Organization.Name, auditModel.Audit.CreatedAt),
                 Bytes = pdfDocument.GeneratePdf(),
             });
         });

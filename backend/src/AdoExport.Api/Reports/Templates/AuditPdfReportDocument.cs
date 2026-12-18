@@ -1,4 +1,5 @@
-﻿using AdoExport.Api.Reports.Models;
+﻿using AdoExport.Api.Reports.Design;
+using AdoExport.Api.Reports.Models;
 using AdoExport.Api.Reports.Templates.Components;
 using AdoExport.Api.Reports.Templates.Components.Layout;
 using AdoExport.Api.Reports.Templates.Components.Layout.TableOfContents;
@@ -34,7 +35,7 @@ public class AuditPdfReportDocument : IDocument
 
         metadata.Author = "ADO Auditor";
         metadata.Creator = "ADO Auditor";
-        metadata.Title = $"Security Audit {Model.Organization.Name} {Model.Audit.CreatedAt}";
+        metadata.Title = $"Security Audit {Model.Organization.Name} {Model.Audit.CreatedAt.FormatToDateWithTime()}";
         metadata.CreationDate = _dateTimeService.UtcNow();
 
         return metadata;

@@ -2,6 +2,8 @@
 const route = useRoute();
 async function handleClick() {
   try {
+    let fileName: string | null = null;
+
     const response = await useAsyncData(() =>
       $fetch<Blob>("/api/reports", {
         method: "GET",
@@ -12,6 +14,9 @@ async function handleClick() {
           auditId: route.params.id,
         },
         responseType: "blob",
+        onResponse({ response }) {
+          fileName = fileNameFromContentDisposition(response.headers.get("content-disposition"));
+        },
       })
     );
 
@@ -25,11 +30,11 @@ async function handleClick() {
     } else {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      const currentDate = useDateFormat(useNow(), "YYYY_MM_DD_HH:mm");
 
-      console.log(currentDate.value);
       link.href = url;
-      link.download = `ado-audit-report_${currentDate.value}.pdf`;
+      // The name comes from the report endpoint, so the file carries the organization and the
+      // time of the audit. Without a usable header the download is named after the current time.
+      link.download = fileName ?? fallbackReportFileName(new Date());
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

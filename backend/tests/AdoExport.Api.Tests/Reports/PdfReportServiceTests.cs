@@ -65,9 +65,23 @@ public class PdfReportServiceTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.MimeType.Should().Be("application/pdf");
-        result.Value.FileName.Should().StartWith("Security Audit Contoso").And.EndWith(".pdf");
+        result.Value.FileName.Should().Be("Security Audit Contoso 2026-03-14_0930.pdf");
         PdfInspector.LooksLikePdf(result.Value.Bytes).Should().BeTrue();
-        PdfInspector.Title(result.Value.Bytes).Should().Be(result.Value.FileName[..^".pdf".Length]);
+        PdfInspector.Title(result.Value.Bytes).Should().Be("Security Audit Contoso 2026-03-14 09:30 UTC");
+    }
+
+    [TestCase(@"..\..\Windows\evil")]
+    [TestCase("../../etc/passwd")]
+    [TestCase("Contoso: Prod/Test")]
+    public async Task NamesTheFileWithoutCharactersThatAreInvalidInAFileName(string organizationName)
+    {
+        _dataSource
+            .Setup(source => source.GetAuditDataAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Ok(ReportTestData.CreateFullModel(organizationName)));
+
+        var result = await _sut.GetAuditReportPdfFileAsync(Guid.NewGuid(), CancellationToken.None);
+
+        result.Value.FileName.Should().MatchRegex(@"^[A-Za-z0-9 ._-]+\.pdf$");
     }
 
     [Test]
