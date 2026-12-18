@@ -7,9 +7,9 @@ public class DetailLabelComponent : IComponent
 {
     private readonly string _label;
 
-    private readonly string _value;
+    private readonly string? _value;
 
-    public DetailLabelComponent(string label, string value)
+    public DetailLabelComponent(string label, string? value)
     {
         _label = label;
         _value = value;

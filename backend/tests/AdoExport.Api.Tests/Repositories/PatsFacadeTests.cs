@@ -5,9 +5,9 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
 using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
 
@@ -51,7 +51,7 @@ public class PatsFacadeTests
     private void GivenAudit(Audit audit)
         => _auditRepository.Setup(repository => repository.GetAuditByIdAsync(AuditKey)).ReturnsAsync(Result.Ok(audit));
 
-    private void GivenTokenOwner(string userId, UserDto owner)
+    private void GivenTokenOwner(string userId, OrganizationUser owner)
         => _userRepository.Setup(repository => repository.GetUserByUserIdAsync(userId)).ReturnsAsync(owner);
 
     // ---- GetAllPatsAsync ----
@@ -115,6 +115,21 @@ public class PatsFacadeTests
         pats.Should().HaveCount(2);
         pats["pat-orphan"].User.Should().BeNull();
         pats["pat-anna"].User.Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task GetAllPats_CarriesAMissingTokenNameAndOwnerNameOnAsNoName()
+    {
+        GivenAudit(Audit(pats: [ResultFor(Token("pat-1", "uid", displayName: null), DomainSeverities.Ok)]));
+        GivenTokenOwner("uid", User("aad.anna", displayName: null));
+        var sut = CreateSut();
+
+        var result = await Run(sut.GetAllPatsAsync);
+
+        var pat = result.Value.Pats.Single();
+        pat.Name.Should().BeNull();
+        pat.User!.Name.Should().BeNull();
+        pat.User.UserId.Should().Be("aad.anna");
     }
 
     [Test]

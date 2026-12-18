@@ -1,6 +1,7 @@
 ﻿using AdoExport.Api.Configuration;
 using AdoExport.Api.Errors;
 using AdoExport.Api.Services.Caching;
+using AdoExport.Api.Services.Mapping;
 using AdoExport.Auditing;
 using AdoExport.Client.AdoApi;
 using AdoExport.Common.Errors;
@@ -97,13 +98,21 @@ public class AuditService : IAuditService
             return gatherDataResult.ToResult();
         }
 
-        createAuditData.ExportedData = gatherDataResult.Value;
         createAuditData.Metadata.FinishRequestAuditDataAt = _dateTimeService.UtcNow();
 
         if (cancellationToken.IsCancellationRequested)
         {
             return Result.Fail(new RequestWasCanceledError());
         }
+
+        // The one place where the answers of Azure DevOps become the model the rules audit.
+        var snapshotResult = AuditDataMapper.Map(gatherDataResult.Value);
+        if (snapshotResult.IsFailed)
+        {
+            return snapshotResult.ToResult();
+        }
+
+        createAuditData.ExportedData = snapshotResult.Value;
 
         var auditResult = await _auditor.AuditOrganizationAsync(createAuditData).ConfigureAwait(false);
         if (auditResult.IsFailed)

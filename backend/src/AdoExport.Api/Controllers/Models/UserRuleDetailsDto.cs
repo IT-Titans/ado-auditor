@@ -8,7 +8,7 @@ public class UserRuleDetailsDto
     public required string Id { get; init; }
 
     [JsonPropertyName("userName")]
-    public required string UserName { get; init; }
+    public required string? UserName { get; init; }
 
     [JsonPropertyName("metaType")]
     public required string MetaType { get; init; }

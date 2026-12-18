@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.SshKeys.Reasons;
 
 public abstract class SshKeyAuditRuleReason : AuditRuleReason
 {
-    protected SshKeyAuditRuleReason(SessionTokenDto model)
+    protected SshKeyAuditRuleReason(AccessToken model)
         : base(Categories.Pats)
     {
         Metadata.Add(ModelMetadataKey, model);

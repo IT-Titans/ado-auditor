@@ -241,6 +241,17 @@ public class AuditControllerTests : ControllerTestBase
     }
 
     [Test]
+    public async Task StartAudit_WhenAnAnswerOfAzureDevOpsIsIncomplete_ReturnsBadGatewayThatNamesTheMember()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationIncompleteAnswer));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("'token.validFrom' is missing or invalid");
+    }
+
+    [Test]
     public async Task StartAudit_WhenAzureDevOpsKeepsThrottling_ReturnsServiceUnavailableWithTheWaitRoundedUp()
     {
         using var client = Factory.CreateUniqueClient();

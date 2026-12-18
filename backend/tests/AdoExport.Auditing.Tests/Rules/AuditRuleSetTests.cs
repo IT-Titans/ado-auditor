@@ -1,3 +1,4 @@
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
 using AdoExport.Auditing.Rules.Pats;
 using AdoExport.Auditing.Rules.Pats.Reasons;
@@ -5,8 +6,6 @@ using AdoExport.Auditing.Rules.SshKeys;
 using AdoExport.Auditing.Rules.SshKeys.Reasons;
 using AdoExport.Auditing.Rules.Users;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Tests.Rules;
 
@@ -42,8 +41,8 @@ public class AuditRuleSetTests
     [Test]
     public void Audit_WithSeveralRules_ReturnsOneResultPerRuleInOrder()
     {
-        var first = new PatHasAppScopeReason(new SessionTokenDto());
-        var second = new PatHasLimitedScopeReason(new SessionTokenDto());
+        var first = new PatHasAppScopeReason(TestData.Token());
+        var second = new PatHasLimitedScopeReason(TestData.Token());
 
         var result = new TestRules(new FixedRule(first), new FixedRule(second)).Audit("auditee");
 
@@ -53,15 +52,13 @@ public class AuditRuleSetTests
     [Test]
     public void PersonalAccessTokenAuditRules_ApplyExpiryScopeAndOrganizationRulesInOrder()
     {
-        var token = new SessionTokenDto
-        {
-            ValidFrom = "2025-01-01T00:00:00Z",
-            ValidTo = "2025-12-31T00:00:00Z",
-            Scope = "app_token",
-            TargetAccounts = null,
-        };
+        var token = TestData.Token(
+            validFrom: new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            lifetime: TimeSpan.FromDays(364),
+            scope: "app_token",
+            targetAccounts: 0);
 
-        var result = new PersonalAccessTokenAuditRules(EmptyData()).Audit(token);
+        var result = new PersonalAccessTokenAuditRules(TestData.Snapshot()).Audit(token);
 
         result.Auditee.Should().BeSameAs(token);
         result.RuleResults.Select(r => r.Reason.GetType()).Should().Equal(
@@ -73,14 +70,13 @@ public class AuditRuleSetTests
     [Test]
     public void SshKeysAuditRules_ApplyExpiryAndOrganizationRulesInOrder()
     {
-        var key = new SessionTokenDto
-        {
-            ValidFrom = "2025-01-01T00:00:00Z",
-            ValidTo = "2026-01-01T00:00:00Z",
-            TargetAccounts = ["a", "b"],
-        };
+        var key = TestData.Token(
+            AccessTokenKind.SshKey,
+            validFrom: new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            lifetime: TimeSpan.FromDays(365),
+            targetAccounts: 2);
 
-        var result = new SshKeysAuditRules(EmptyData()).Audit(key);
+        var result = new SshKeysAuditRules(TestData.Snapshot()).Audit(key);
 
         result.RuleResults.Select(r => r.Reason.GetType()).Should().Equal(
             typeof(SshKeyExpiresInOverAYearReason),
@@ -90,9 +86,9 @@ public class AuditRuleSetTests
     [Test]
     public void UserAuditRules_ApplyTypePatLimitAndAdminRulesInOrder()
     {
-        var user = new UserDto { Descriptor = "u1", MetaType = UserDto.GuestUserMetaType };
+        var user = TestData.User("u1", metaType: "guest");
 
-        var result = new UserAuditRules(EmptyData()).Audit(user);
+        var result = new UserAuditRules(TestData.Snapshot()).Audit(user);
 
         result.RuleResults.Select(r => r.Reason.GetType()).Should().Equal(
             typeof(UserIsOfTypeGuestReason),
@@ -106,15 +102,4 @@ public class AuditRuleSetTests
         Assert.Throws<ArgumentNullException>(() => _ = new UserTypeAuditRule(null!));
     }
 
-    private static RawAuditData EmptyData()
-    {
-        return new RawAuditData
-        {
-            AllUsers = [],
-            UserGroupMemberships = new Dictionary<string, GroupDto[]>(),
-            UsersWithProjectEntitlements = [],
-            PrivateSessionTokenDetailsWithUser = [],
-            PublicSessionTokenDetailsWithUser = [],
-        };
-    }
 }

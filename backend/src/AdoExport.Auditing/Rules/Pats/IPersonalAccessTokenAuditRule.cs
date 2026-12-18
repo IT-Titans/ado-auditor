@@ -1,8 +1,8 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Pats;
 
-public interface IPersonalAccessTokenAuditRule : IAuditRule<SessionTokenDto>
+public interface IPersonalAccessTokenAuditRule : IAuditRule<AccessToken>
 {
 
 }

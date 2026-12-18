@@ -1,17 +1,16 @@
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users;
 
-public class UserAuditRules : AuditRules<UserDto>
+public class UserAuditRules : AuditRules<OrganizationUser>
 {
-    public UserAuditRules(RawAuditData rawAuditData)
+    public UserAuditRules(OrganizationSnapshot snapshot)
     {
         Rules =
         [
-            new UserTypeAuditRule(rawAuditData),
-            new UserPatsAuditRule(rawAuditData),
-            new UserOrganizationAdminAuditRule(rawAuditData),
+            new UserTypeAuditRule(snapshot),
+            new UserPatsAuditRule(snapshot),
+            new UserOrganizationAdminAuditRule(snapshot),
         ];
     }
 }

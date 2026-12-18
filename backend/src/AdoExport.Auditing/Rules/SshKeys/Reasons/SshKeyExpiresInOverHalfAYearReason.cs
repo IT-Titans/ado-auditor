@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.SshKeys.Reasons;
 
 public class SshKeyExpiresInOverHalfAYearReason : SshKeyAuditRuleReason
 {
-    public SshKeyExpiresInOverHalfAYearReason(SessionTokenDto model)
+    public SshKeyExpiresInOverHalfAYearReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Warning;

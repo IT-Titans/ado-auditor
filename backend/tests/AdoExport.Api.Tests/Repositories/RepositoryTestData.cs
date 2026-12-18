@@ -1,8 +1,9 @@
+using System.Globalization;
+
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Api.Tests.Repositories;
 
@@ -15,7 +16,7 @@ internal static class RepositoryTestData
 {
     public const string AuditKey = "audit-key";
 
-    public static UserDto User(string descriptor, string displayName = "User", string? metaType = UserDto.MemberUserMetaType)
+    public static OrganizationUser User(string descriptor, string? displayName = "User", string? metaType = "member")
         => new()
         {
             Descriptor = descriptor,
@@ -23,24 +24,28 @@ internal static class RepositoryTestData
             MetaType = metaType,
         };
 
-    public static SessionTokenDto Token(
+    public static AccessToken Token(
         string authorizationId,
-        string userId,
-        string displayName = "token",
+        string? userId,
+        string? displayName = "token",
         string validFrom = "2026-01-02T03:04:05",
         string validTo = "2026-07-08T09:10:11",
-        string scope = "vso.code vso.build")
+        string scope = "vso.code vso.build",
+        AccessTokenKind kind = AccessTokenKind.PersonalAccessToken,
+        OrganizationUser? owner = null)
         => new()
         {
+            Kind = kind,
+            Owner = owner ?? User("owner-of-" + authorizationId),
             AuthorizationId = authorizationId,
             UserId = userId,
             DisplayName = displayName,
-            ValidFrom = validFrom,
-            ValidTo = validTo,
+            ValidFrom = DateTimeOffset.Parse(validFrom, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
+            ValidTo = DateTimeOffset.Parse(validTo, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
             Scope = scope,
         };
 
-    public static AccessLevelDto AccessLevel(string status) => new() { Status = status };
+    public static AccessLevel AccessLevel(bool isActive) => new() { IsActive = isActive };
 
     public static AuditResult<T> ResultFor<T>(T auditee, params Severities[] severities)
         => new()
@@ -56,9 +61,9 @@ internal static class RepositoryTestData
         => new() { Reason = new TestReason(reasonId, severity, category) };
 
     public static Audit Audit(
-        AuditResult<SessionTokenDto>[]? pats = null,
-        AuditResult<SessionTokenDto>[]? sshKeys = null,
-        AuditResult<UserDto>[]? users = null)
+        AuditResult<AccessToken>[]? pats = null,
+        AuditResult<AccessToken>[]? sshKeys = null,
+        AuditResult<OrganizationUser>[]? users = null)
         => new(new AuditMetadata
         {
             AuditId = Guid.NewGuid(),
@@ -71,27 +76,25 @@ internal static class RepositoryTestData
             UserAuditResults = users ?? [],
         };
 
-    public static RawAuditData RawData(
-        UserDto[]? allUsers = null,
-        SessionTokenWithUser[]? privateTokens = null,
-        SessionTokenWithUser[]? publicTokens = null,
-        GetUserEntitlementsByUserEntitlementIdResponseDto[]? entitlements = null)
+    public static AccessToken SshKey(string authorizationId, string? userId, OrganizationUser? owner = null)
+        => Token(authorizationId, userId, kind: AccessTokenKind.SshKey, owner: owner);
+
+    public static OrganizationSnapshot RawData(
+        OrganizationUser[]? allUsers = null,
+        AccessToken[]? tokens = null,
+        UserEntitlement[]? entitlements = null)
         => new()
         {
-            UserGroupMemberships = new Dictionary<string, GroupDto[]>(),
-            AllUsers = allUsers ?? [],
-            PrivateSessionTokenDetailsWithUser = privateTokens ?? [],
-            PublicSessionTokenDetailsWithUser = publicTokens ?? [],
-            UsersWithProjectEntitlements = entitlements ?? [],
+            GroupMemberships = new Dictionary<string, IReadOnlyList<OrganizationGroup>>(),
+            Users = allUsers ?? [],
+            Tokens = tokens ?? [],
+            UserEntitlements = entitlements ?? [],
         };
 
-    public static SessionTokenWithUser TokenWithUser(SessionTokenDto token, UserDto user)
-        => new() { SessionToken = token, User = user };
+    public static UserEntitlement Entitlement(OrganizationUser user, AccessLevel? accessLevel)
+        => new() { UserDescriptor = user.Descriptor, AccessLevel = accessLevel };
 
-    public static GetUserEntitlementsByUserEntitlementIdResponseDto Entitlement(UserDto user, AccessLevelDto? accessLevel)
-        => new() { User = user, AccessLevel = accessLevel! };
-
-    public static CreateAuditData CreateAuditData(RawAuditData? raw)
+    public static CreateAuditData CreateAuditData(OrganizationSnapshot? raw)
         => new()
         {
             Metadata = new AuditMetadata

@@ -8,7 +8,7 @@ public class UserDetailsDto
     public required string Id { get; set; }
 
     [JsonPropertyName("userName")]
-    public required string UserName { get; set; }
+    public required string? UserName { get; set; }
 
     [JsonPropertyName("isActive")]
     public required bool IsActive { get; set; }

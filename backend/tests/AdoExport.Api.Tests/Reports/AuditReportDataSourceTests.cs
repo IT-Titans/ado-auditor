@@ -4,8 +4,8 @@ using AdoExport.Api.Reports.DataSources;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
-using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
 
@@ -117,9 +117,9 @@ public class AuditReportDataSourceTests
             ExpiresAfter = TimeSpan.FromHours(1),
         })
         {
-            PatAuditResults = [new AuditResult<SessionTokenDto> { Auditee = null!, RuleResults = [patRule] }],
-            SshKeysAuditResults = [new AuditResult<SessionTokenDto> { Auditee = null!, RuleResults = [sshRule] }],
-            UserAuditResults = [new AuditResult<UserDto> { Auditee = null!, RuleResults = [userRule] }],
+            PatAuditResults = [new AuditResult<AccessToken> { Auditee = null!, RuleResults = [patRule] }],
+            SshKeysAuditResults = [new AuditResult<AccessToken> { Auditee = null!, RuleResults = [sshRule] }],
+            UserAuditResults = [new AuditResult<OrganizationUser> { Auditee = null!, RuleResults = [userRule] }],
         };
         _auditRepository.Setup(r => r.GetAuditByIdAsync(AuditKey)).ReturnsAsync(Result.Ok(audit));
 

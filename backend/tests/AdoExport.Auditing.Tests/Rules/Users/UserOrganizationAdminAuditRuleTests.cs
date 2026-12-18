@@ -1,7 +1,6 @@
-﻿using AdoExport.Auditing.Rules.Users;
+using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.Users;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Tests.Rules.Users;
 
@@ -11,9 +10,7 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenAuditeeIsNull_Throws()
     {
-        var fixture = CreateFixture();
-
-        var sut = fixture.Create<UserOrganizationAdminAuditRule>();
+        var sut = new UserOrganizationAdminAuditRule(TestData.Snapshot());
 
         Assert.Throws<ArgumentNullException>(() => sut.Audit(null!));
     }
@@ -21,39 +18,12 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenUserIsNotInAnyGroups_ReturnsUserIsNotOrganizationAdminReason()
     {
-        var fixture = CreateFixture();
+        var auditee = TestData.User("aad.alice");
+        var snapshot = TestData.Snapshot(
+            entitlements: [Entitlement(auditee)],
+            memberships: new() { ["aad.alice"] = [] });
 
-        var auditeeUserDescriptor = fixture.Create<string>();
-        var auditee = fixture
-            .Build<UserDto>()
-            .OmitAutoProperties()
-            .With(x => x.Descriptor, auditeeUserDescriptor)
-            .Create();
-
-        var rawAuditData = fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UsersWithProjectEntitlements, [
-                fixture
-                    .Build<GetUserEntitlementsByUserEntitlementIdResponseDto>()
-                    .OmitAutoProperties()
-                    .With(x => x.User, auditee)
-                    .Create(),
-            ])
-            .With(
-                x => x.UserGroupMemberships,
-                new Dictionary<string, GroupDto[]>()
-                {
-                    {
-                        auditeeUserDescriptor, []
-                    }
-                })
-            .Create();
-        fixture.Inject(rawAuditData);
-
-        var sut = fixture.Create<UserOrganizationAdminAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsNotOrganizationAdminReason>(Categories.Users, Severities.Ok);
     }
@@ -61,45 +31,12 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenUserIsNotInProjectCollectionAdminGroup_ReturnsUserIsNotOrganizationAdminReason()
     {
-        var fixture = CreateFixture();
+        var auditee = TestData.User("aad.alice");
+        var snapshot = TestData.Snapshot(
+            entitlements: [Entitlement(auditee)],
+            memberships: new() { ["aad.alice"] = [TestData.Group("collection-id\\Contributors")] });
 
-        var auditeeUserDescriptor = fixture.Create<string>();
-        var auditee = fixture
-            .Build<UserDto>()
-            .OmitAutoProperties()
-            .With(x => x.Descriptor, auditeeUserDescriptor)
-            .Create();
-
-        var rawAuditData = fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UsersWithProjectEntitlements, [
-                fixture
-                    .Build<GetUserEntitlementsByUserEntitlementIdResponseDto>()
-                    .OmitAutoProperties()
-                    .With(x => x.User, auditee)
-                    .Create(),
-            ])
-            .With(
-                x => x.UserGroupMemberships,
-                new Dictionary<string, GroupDto[]>()
-                {
-                    {
-                        auditeeUserDescriptor, [
-                            fixture
-                                .Build<GroupDto>()
-                                .OmitAutoProperties()
-                                .With(x => x.PrincipalName, fixture.Create<string>())
-                                .Create()
-                        ]
-                    }
-                })
-            .Create();
-        fixture.Inject(rawAuditData);
-
-        var sut = fixture.Create<UserOrganizationAdminAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsNotOrganizationAdminReason>(Categories.Users, Severities.Ok);
     }
@@ -107,106 +44,26 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenUserIsInProjectCollectionAdminGroup_ReturnsUserIsOrganizationAdminReason()
     {
-        var fixture = CreateFixture();
+        var auditee = TestData.User("aad.alice");
+        var snapshot = TestData.Snapshot(
+            entitlements: [Entitlement(auditee)],
+            memberships: new() { ["aad.alice"] = [TestData.Group("collection-id\\Project Collection Administrators")] });
 
-        var auditeeUserDescriptor = fixture.Create<string>();
-        var auditee = fixture
-            .Build<UserDto>()
-            .OmitAutoProperties()
-            .With(x => x.Descriptor, auditeeUserDescriptor)
-            .Create();
-
-        var rawAuditData = fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UsersWithProjectEntitlements, [
-                fixture
-                    .Build<GetUserEntitlementsByUserEntitlementIdResponseDto>()
-                    .OmitAutoProperties()
-                    .With(x => x.User, auditee)
-                    .Create(),
-            ])
-            .With(
-                x => x.UserGroupMemberships,
-                new Dictionary<string, GroupDto[]>()
-                {
-                    {
-                        auditeeUserDescriptor, [
-                            fixture
-                                .Build<GroupDto>()
-                                .OmitAutoProperties()
-                                .With(x => x.PrincipalName, "collection-id\\Project Collection Administrators")
-                                .Create()
-                        ]
-                    }
-                })
-            .Create();
-        fixture.Inject(rawAuditData);
-
-        var sut = fixture.Create<UserOrganizationAdminAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsOrganizationAdminReason>(Categories.Users, Severities.Warning);
-    }
-
-    [Test]
-    public void Audit_ReturnsExpectedReasonForGivenNumberOfPATs()
-    {
-        var fixture = CreateFixture();
-
-        var auditeeUserDescriptor = fixture.Create<string>();
-        var auditee = fixture
-            .Build<UserDto>()
-            .OmitAutoProperties()
-            .With(x => x.Descriptor, auditeeUserDescriptor)
-            .Create();
-
-        var rawAuditData = fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UsersWithProjectEntitlements, [
-                fixture
-                    .Build<GetUserEntitlementsByUserEntitlementIdResponseDto>()
-                    .OmitAutoProperties()
-                    .With(x => x.User, auditee)
-                    .Create(),
-            ])
-            .With(
-                x => x.UserGroupMemberships,
-                new Dictionary<string, GroupDto[]>()
-                {
-                    {
-                        auditeeUserDescriptor, []
-                    }
-                })
-            .Create();
-        fixture.Inject(rawAuditData);
-
-        var sut = fixture.Create<UserOrganizationAdminAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
-
-        ruleResult.AssertRuleResult<UserIsNotOrganizationAdminReason>(Categories.Users, Severities.Ok);
     }
 
     [Test]
     public void Audit_WhenUserIsOnlyInTheAdministratorSet_ReturnsUserIsOrganizationAdminReason()
     {
         // Reached through a nested group: the direct memberships do not name the administrators group.
-        var fixture = CreateFixture();
-        var auditee = fixture.Build<UserDto>().OmitAutoProperties().With(x => x.Descriptor, "aad.nested").Create();
-        fixture.Inject(fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.OrganizationAdministratorDescriptors, ["aad.nested"])
-            .With(x => x.UserGroupMemberships, new Dictionary<string, GroupDto[]>
-            {
-                { "aad.nested", [fixture.Build<GroupDto>().OmitAutoProperties().With(x => x.PrincipalName, "[org]\\Ops").Create()] },
-            })
-            .Create());
+        var auditee = TestData.User("aad.nested");
+        var snapshot = TestData.Snapshot(
+            memberships: new() { ["aad.nested"] = [TestData.Group("[org]\\Ops")] },
+            administrators: ["aad.nested"]);
 
-        var ruleResult = fixture.Create<UserOrganizationAdminAuditRule>().Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsOrganizationAdminReason>(Categories.Users, Severities.Warning);
     }
@@ -214,17 +71,10 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenAdministratorHasNoEntitlementEntry_ReturnsUserIsOrganizationAdminReason()
     {
-        var fixture = CreateFixture();
-        var auditee = fixture.Build<UserDto>().OmitAutoProperties().With(x => x.Descriptor, "aad.noentitlement").Create();
-        fixture.Inject(fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UsersWithProjectEntitlements, [])
-            .With(x => x.UserGroupMemberships, new Dictionary<string, GroupDto[]>())
-            .With(x => x.OrganizationAdministratorDescriptors, ["aad.noentitlement"])
-            .Create());
+        var auditee = TestData.User("aad.noentitlement");
+        var snapshot = TestData.Snapshot(administrators: ["aad.noentitlement"]);
 
-        var ruleResult = fixture.Create<UserOrganizationAdminAuditRule>().Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsOrganizationAdminReason>(Categories.Users, Severities.Warning);
     }
@@ -232,19 +82,11 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenDirectMemberHasNoEntitlementEntry_ReturnsUserIsOrganizationAdminReason()
     {
-        var fixture = CreateFixture();
-        var auditee = fixture.Build<UserDto>().OmitAutoProperties().With(x => x.Descriptor, "aad.direct").Create();
-        fixture.Inject(fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UsersWithProjectEntitlements, [])
-            .With(x => x.UserGroupMemberships, new Dictionary<string, GroupDto[]>
-            {
-                { "aad.direct", [fixture.Build<GroupDto>().OmitAutoProperties().With(x => x.PrincipalName, "[org]\\Project Collection Administrators").Create()] },
-            })
-            .Create());
+        var auditee = TestData.User("aad.direct");
+        var snapshot = TestData.Snapshot(
+            memberships: new() { ["aad.direct"] = [TestData.Group("[org]\\Project Collection Administrators")] });
 
-        var ruleResult = fixture.Create<UserOrganizationAdminAuditRule>().Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsOrganizationAdminReason>(Categories.Users, Severities.Warning);
     }
@@ -252,22 +94,16 @@ public class UserOrganizationAdminAuditRuleTests
     [Test]
     public void Audit_WhenAdministratorSetNamesOthersOnly_ReturnsUserIsNotOrganizationAdminReason()
     {
-        var fixture = CreateFixture();
-        var auditee = fixture.Build<UserDto>().OmitAutoProperties().With(x => x.Descriptor, "aad.plain").Create();
-        fixture.Inject(fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.UserGroupMemberships, new Dictionary<string, GroupDto[]>())
-            .With(x => x.OrganizationAdministratorDescriptors, ["aad.someone-else"])
-            .Create());
+        var auditee = TestData.User("aad.plain");
+        var snapshot = TestData.Snapshot(administrators: ["aad.someone-else"]);
 
-        var ruleResult = fixture.Create<UserOrganizationAdminAuditRule>().Audit(auditee);
+        var ruleResult = new UserOrganizationAdminAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult<UserIsNotOrganizationAdminReason>(Categories.Users, Severities.Ok);
     }
 
-    private static Fixture CreateFixture()
+    private static UserEntitlement Entitlement(OrganizationUser user)
     {
-        return new Fixture();
+        return new UserEntitlement { UserDescriptor = user.Descriptor };
     }
 }

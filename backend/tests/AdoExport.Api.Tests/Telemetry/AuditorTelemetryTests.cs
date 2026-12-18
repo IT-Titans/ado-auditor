@@ -67,6 +67,7 @@ public class AuditorTelemetryTests
     [TestCase(AuditOutcome.MissingPermissions, "missing_permissions")]
     [TestCase(AuditOutcome.Throttled, "throttled")]
     [TestCase(AuditOutcome.TimedOut, "timed_out")]
+    [TestCase(AuditOutcome.IncompleteAnswer, "incomplete_answer")]
     [TestCase(AuditOutcome.Cancelled, "cancelled")]
     [TestCase(AuditOutcome.Failed, "failed")]
     public void CountsTheAuditAndMeasuresItsDurationUnderItsOutcome(AuditOutcome outcome, string tag)
@@ -158,6 +159,7 @@ public class AuditorTelemetryTests
 
     [TestCase(AuditOutcome.Failed, ActivityStatusCode.Error)]
     [TestCase(AuditOutcome.TimedOut, ActivityStatusCode.Error)]
+    [TestCase(AuditOutcome.IncompleteAnswer, ActivityStatusCode.Error)]
     [TestCase(AuditOutcome.Throttled, ActivityStatusCode.Error)]
     [TestCase(AuditOutcome.Succeeded, ActivityStatusCode.Unset)]
     [TestCase(AuditOutcome.OrganizationNotFound, ActivityStatusCode.Unset)]

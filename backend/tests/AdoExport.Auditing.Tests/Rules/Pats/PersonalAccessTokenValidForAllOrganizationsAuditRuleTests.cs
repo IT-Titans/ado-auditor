@@ -1,6 +1,5 @@
-﻿using AdoExport.Auditing.Rules.Pats;
+using AdoExport.Auditing.Rules.Pats;
 using AdoExport.Auditing.Rules.Pats.Reasons;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Tests.Rules.Pats;
 
@@ -10,9 +9,7 @@ public class PersonalAccessTokenValidForAllOrganizationsAuditRuleTests
     [Test]
     public void Audit_WhenAuditeeIsNull_Throws()
     {
-        var fixture = CreateFixture();
-
-        var sut = fixture.Create<PersonalAccessTokenValidForAllOrganizationsAuditRule>();
+        var sut = CreateSut();
 
         Assert.Throws<ArgumentNullException>(() => sut.Audit(null!));
     }
@@ -20,15 +17,7 @@ public class PersonalAccessTokenValidForAllOrganizationsAuditRuleTests
     [Test]
     public void Audit_WhenTargetAccountsHasSingleEntry_ReturnsPatIsValidForOnlyOneOrganizationReason()
     {
-        var fixture = CreateFixture();
-
-        var auditee = fixture.Build<SessionTokenDto>()
-            .With(x => x.TargetAccounts, [fixture.Build<string>().Create()])
-            .Create();
-
-        var sut = fixture.Create<PersonalAccessTokenValidForAllOrganizationsAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = CreateSut().Audit(TestData.Token(targetAccounts: 1));
 
         ruleResult.AssertRuleResult<PatIsValidForOnlyOneOrganizationReason>(Categories.Pats, Severities.Ok);
     }
@@ -36,48 +25,21 @@ public class PersonalAccessTokenValidForAllOrganizationsAuditRuleTests
     [Test]
     public void Audit_WhenTargetAccountsHasMultipleEntries_ReturnsPatIsValidForMoreThanOneOrganizationReason()
     {
-        var fixture = CreateFixture();
-
-        var auditee = fixture.Build<SessionTokenDto>()
-            .With(x => x.TargetAccounts, [.. fixture.Build<string>().CreateMany(2)])
-            .Create();
-
-        var sut = fixture.Create<PersonalAccessTokenValidForAllOrganizationsAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = CreateSut().Audit(TestData.Token(targetAccounts: 2));
 
         ruleResult.AssertRuleResult<PatIsValidForMoreThanOneOrganizationReason>(Categories.Pats, Severities.Warning);
     }
 
-    private static IEnumerable<TestCaseData> PatIsValidForAllOrganizationsTestCases()
+    [Test]
+    public void Audit_WhenNoTargetAccountIsNamed_ReturnsPatIsValidForAllOrganizationsReason()
     {
-        var fixture = CreateFixture();
-
-        yield return new TestCaseData(
-            fixture.Build<SessionTokenDto>()
-                .With(x => x.TargetAccounts, (List<string>?)null)
-                .Create());
-
-        yield return new TestCaseData(
-            fixture.Build<SessionTokenDto>()
-                .With(x => x.TargetAccounts, [])
-                .Create());
-    }
-
-    [TestCaseSource(nameof(PatIsValidForAllOrganizationsTestCases))]
-    public void Audit_WhenTargetAccountsIsNullOrEmpty_ReturnsPatIsValidForAllOrganizationsReason(SessionTokenDto auditee)
-    {
-        var fixture = CreateFixture();
-
-        var sut = fixture.Create<PersonalAccessTokenValidForAllOrganizationsAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = CreateSut().Audit(TestData.Token(targetAccounts: 0));
 
         ruleResult.AssertRuleResult<PatIsValidForAllOrganizationsReason>(Categories.Pats, Severities.Critical);
     }
 
-    private static Fixture CreateFixture()
+    private static PersonalAccessTokenValidForAllOrganizationsAuditRule CreateSut()
     {
-        return new Fixture();
+        return new PersonalAccessTokenValidForAllOrganizationsAuditRule(TestData.Snapshot());
     }
 }

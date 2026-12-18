@@ -3,8 +3,7 @@ using AdoExport.Api.Controllers;
 using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
 using AdoExport.Auditing;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Api.Repositories;
 
@@ -25,49 +24,48 @@ public class UserRepository : IUserRepository
     }
 
     /// <inheritdoc />
-    public async Task<UserDto?> GetUserByDescriptorAsync(string userDescriptor)
+    public async Task<OrganizationUser?> GetUserByDescriptorAsync(string userDescriptor)
     {
         var exportData = await GetExportDataAsync().ConfigureAwait(false);
 
         return exportData
-            .AllUsers
+            .Users
             .FirstOrDefault(user => string.Equals(user.Descriptor, userDescriptor, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <inheritdoc />
-    public async Task<UserDto?> GetUserByUserIdAsync(string userId)
-    {
-        var exportData = await GetExportDataAsync().ConfigureAwait(false);
-
-        return (exportData
-            .PrivateSessionTokenDetailsWithUser
-            .Concat(exportData.PublicSessionTokenDetailsWithUser))
-            .FirstOrDefault(token => token.SessionToken.UserId == userId)?
-            .User;
-    }
-
-    /// <inheritdoc />
-    public async Task<UserDto[]> GetAllUsersAsync()
-    {
-        var exportData = await GetExportDataAsync().ConfigureAwait(false);
-
-        return exportData.AllUsers;
-    }
-
-    /// <inheritdoc />
-    public async Task<AccessLevelDto?> GetAccessLevelByUserDescriptorAsync(string userDescriptor)
+    public async Task<OrganizationUser?> GetUserByUserIdAsync(string? userId)
     {
         var exportData = await GetExportDataAsync().ConfigureAwait(false);
 
         return exportData
-            .UsersWithProjectEntitlements
-            .Where(entitlement => string.Equals(entitlement.User.Descriptor, userDescriptor, StringComparison.OrdinalIgnoreCase))
+            .Tokens
+            .FirstOrDefault(token => token.UserId == userId)?
+            .Owner;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<OrganizationUser>> GetAllUsersAsync()
+    {
+        var exportData = await GetExportDataAsync().ConfigureAwait(false);
+
+        return exportData.Users;
+    }
+
+    /// <inheritdoc />
+    public async Task<AccessLevel?> GetAccessLevelByUserDescriptorAsync(string userDescriptor)
+    {
+        var exportData = await GetExportDataAsync().ConfigureAwait(false);
+
+        return exportData
+            .UserEntitlements
+            .Where(entitlement => string.Equals(entitlement.UserDescriptor, userDescriptor, StringComparison.OrdinalIgnoreCase))
             .ToArray()
             .FirstOrDefault()?
             .AccessLevel;
     }
 
-    private async Task<RawAuditData> GetExportDataAsync()
+    private async Task<OrganizationSnapshot> GetExportDataAsync()
     {
         if (_auditData is null)
         {

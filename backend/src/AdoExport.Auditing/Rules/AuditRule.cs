@@ -1,15 +1,15 @@
-﻿using AdoExport.Client.AdoApi;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules;
 
 public abstract class AuditRule
 {
-    protected AuditRule(RawAuditData rawAuditData)
+    protected AuditRule(OrganizationSnapshot snapshot)
     {
-        Guard.IsNotNull(rawAuditData);
+        Guard.IsNotNull(snapshot);
 
-        RawAuditData = rawAuditData;
+        Snapshot = snapshot;
     }
 
-    protected RawAuditData RawAuditData { get; }
+    protected OrganizationSnapshot Snapshot { get; }
 }

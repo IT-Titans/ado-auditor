@@ -1,26 +1,25 @@
-﻿using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.Users.Reasons;
 
 namespace AdoExport.Auditing.Rules.Users;
 
 public class UserOrganizationAdminAuditRule : AuditRule, IUserAuditRule
 {
-    public UserOrganizationAdminAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public UserOrganizationAdminAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
     /// <inheritdoc />
-    public RuleResult Audit(UserDto auditee)
+    public RuleResult Audit(OrganizationUser auditee)
     {
         Guard.IsNotNull(auditee);
 
         // The set covers nested groups and users without an entitlement; the direct check keeps the result
         // right for data that was gathered without it.
-        var isOrganizationAdmin = RawAuditData.OrganizationAdministratorDescriptors.Contains(auditee.Descriptor)
-            || (RawAuditData.UserGroupMemberships.TryGetValue(auditee.Descriptor, out var groups)
-                && groups.Any(group => group.PrincipalName.EndsWith(AdoApiClient.OrganizationAdministratorsGroupSuffix)));
+        var isOrganizationAdmin = Snapshot.OrganizationAdministratorDescriptors.Contains(auditee.Descriptor)
+            || (Snapshot.GroupMemberships.TryGetValue(auditee.Descriptor, out var groups)
+                && groups.Any(group => group.IsOrganizationAdministratorsGroup));
 
         if (isOrganizationAdmin)
         {

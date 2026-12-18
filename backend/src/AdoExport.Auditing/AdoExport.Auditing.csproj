@@ -5,7 +5,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\AdoExport.Client\AdoExport.Client.csproj" />
+      <ProjectReference Include="..\AdoExport.Common\AdoExport.Common.csproj" />
     </ItemGroup>
 
 </Project>

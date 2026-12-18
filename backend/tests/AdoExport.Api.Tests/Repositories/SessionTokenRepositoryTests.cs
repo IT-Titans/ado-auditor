@@ -1,7 +1,7 @@
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
-using AdoExport.Client.AdoApi;
+using AdoExport.Auditing.Model;
 
 using static AdoExport.Api.Tests.Repositories.RepositoryTestData;
 
@@ -14,7 +14,7 @@ public class SessionTokenRepositoryTests
 
     private readonly ScopedAuditKeyBearer _bearer = new();
 
-    private SessionTokenRepository CreateSut(RawAuditData? raw)
+    private SessionTokenRepository CreateSut(OrganizationSnapshot? raw)
     {
         _cache
             .Setup(cache => cache.GetAsync(AuditKey))
@@ -25,17 +25,14 @@ public class SessionTokenRepositoryTests
 
     private Task<T> Run<T>(Func<Task<T>> action) => InScopeAsync(_bearer, action);
 
-    private static RawAuditData TwoUsersWithPatsAndKeys() => RawData(
-        privateTokens:
+    private static OrganizationSnapshot TwoUsersWithPatsAndKeys() => RawData(
+        tokens:
         [
-            TokenWithUser(Token("pat-a1", "u-a"), User("aad.A")),
-            TokenWithUser(Token("pat-a2", "u-a"), User("aad.A")),
-            TokenWithUser(Token("pat-b1", "u-b"), User("aad.B")),
-        ],
-        publicTokens:
-        [
-            TokenWithUser(Token("ssh-a1", "u-a"), User("aad.A")),
-            TokenWithUser(Token("ssh-b1", "u-b"), User("aad.B")),
+            Token("pat-a1", "u-a", owner: User("aad.A")),
+            Token("pat-a2", "u-a", owner: User("aad.A")),
+            Token("pat-b1", "u-b", owner: User("aad.B")),
+            SshKey("ssh-a1", "u-a", User("aad.A")),
+            SshKey("ssh-b1", "u-b", User("aad.B")),
         ]);
 
     [Test]

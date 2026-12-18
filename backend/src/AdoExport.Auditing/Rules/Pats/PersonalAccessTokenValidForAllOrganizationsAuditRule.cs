@@ -1,22 +1,21 @@
-﻿using AdoExport.Auditing.Rules.Pats.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.Pats.Reasons;
 
 namespace AdoExport.Auditing.Rules.Pats;
 
 public class PersonalAccessTokenValidForAllOrganizationsAuditRule : AuditRule, IPersonalAccessTokenAuditRule
 {
-    public PersonalAccessTokenValidForAllOrganizationsAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public PersonalAccessTokenValidForAllOrganizationsAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
     /// <inheritdoc />
-    public RuleResult Audit(SessionTokenDto auditee)
+    public RuleResult Audit(AccessToken auditee)
     {
         Guard.IsNotNull(auditee);
 
-        if (auditee.TargetAccounts is null || auditee.TargetAccounts.Count == 0)
+        if (auditee.TargetAccountCount == 0)
         {
             return new RuleResult()
             {
@@ -24,7 +23,7 @@ public class PersonalAccessTokenValidForAllOrganizationsAuditRule : AuditRule, I
             };
         }
 
-        if (auditee.TargetAccounts.Count > 1)
+        if (auditee.TargetAccountCount > 1)
         {
             return new RuleResult()
             {

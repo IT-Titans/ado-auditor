@@ -41,6 +41,14 @@ const loading = ref(false);
 const isError = ref(false);
 const error = ref<NuxtError | undefined>(undefined);
 
+// The backend starts its answer to an incomplete answer of Azure DevOps with this text,
+// and the server route passes it on as the data of the error.
+function isIncompleteAnswer(body: unknown): boolean {
+  const text = typeof body === "string" ? body : (body as { data?: unknown } | null | undefined)?.data;
+
+  return typeof text === "string" && text.startsWith("Azure DevOps answered with incomplete data");
+}
+
 async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
   loading.value = true;
   isError.value = false;
@@ -62,6 +70,14 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
           throw createError({
             statusCode: 504,
             statusMessage: "Azure DevOps did not answer in time. Please start the audit again.",
+          });
+        } else if (response.status === 502 && isIncompleteAnswer(response._data)) {
+          // Azure DevOps answered, but an entry lacked a member the audit cannot do without.
+          // The backend names the member in its log, the user cannot act on it. A 502 of a
+          // gateway on the way says nothing about Azure DevOps and keeps the generic message.
+          throw createError({
+            statusCode: 502,
+            statusMessage: "Azure DevOps answered with incomplete data, so the audit could not be completed. Please start the audit again, and let us know through the contact page if this happens again.",
           });
         } else if (response.status === 503 && response.headers.get("retry-after")) {
           // The backend answers 503 with Retry-After when Azure DevOps kept throttling the

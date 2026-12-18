@@ -1,10 +1,10 @@
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users.Reasons;
 
 public class UserIsOfTypeAgentPoolReason : UserAuditRuleReason
 {
-    public UserIsOfTypeAgentPoolReason(UserDto model)
+    public UserIsOfTypeAgentPoolReason(OrganizationUser model)
         : base(model)
     {
         Severity = Severities.Ok;

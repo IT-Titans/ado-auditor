@@ -1,8 +1,7 @@
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules.Pats.Reasons;
 using AdoExport.Auditing.Rules.SshKeys.Reasons;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 using AdoExport.Common.Services;
 
 namespace AdoExport.Auditing.Tests;
@@ -32,7 +31,7 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_WithEmptyData_ReturnsSuccessfulAuditWithoutFindings()
     {
         var sut = CreateSut();
-        var data = CreateAuditData(CreateRawData());
+        var data = CreateAuditData(CreateSnapshot());
 
         var result = await sut.AuditOrganizationAsync(data);
 
@@ -46,7 +45,7 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_CarriesMetadataIntoTheAudit()
     {
         var sut = CreateSut();
-        var data = CreateAuditData(CreateRawData());
+        var data = CreateAuditData(CreateSnapshot());
 
         var result = await sut.AuditOrganizationAsync(data);
 
@@ -59,7 +58,7 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_RecordsStartAndFinishOfTheCalculation()
     {
         var sut = CreateSut();
-        var data = CreateAuditData(CreateRawData());
+        var data = CreateAuditData(CreateSnapshot());
 
         await sut.AuditOrganizationAsync(data);
 
@@ -71,12 +70,11 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_AuditsEveryPrivateTokenAsPatWithAllThreePatRules()
     {
         var sut = CreateSut();
-        var user = Member("user-1");
-        var data = CreateAuditData(CreateRawData(
-            privateTokens:
+        var data = CreateAuditData(CreateSnapshot(
+            tokens:
             [
-                new SessionTokenWithUser { SessionToken = Token(365, scope: "app_token"), User = user },
-                new SessionTokenWithUser { SessionToken = Token(30, scope: "vso.code", accounts: ["org"]), User = user },
+                TestData.Token(365, scope: "app_token", targetAccounts: 0),
+                TestData.Token(30, scope: "vso.code", targetAccounts: 1),
             ]));
 
         var result = await sut.AuditOrganizationAsync(data);
@@ -98,9 +96,8 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_AuditsEveryPublicTokenAsSshKeyWithBothSshKeyRules()
     {
         var sut = CreateSut();
-        var user = Member("user-1");
-        var data = CreateAuditData(CreateRawData(
-            publicTokens: [new SessionTokenWithUser { SessionToken = Token(400, accounts: ["a", "b"]), User = user }]));
+        var data = CreateAuditData(CreateSnapshot(
+            tokens: [TestData.Token(400, AccessTokenKind.SshKey, targetAccounts: 2)]));
 
         var result = await sut.AuditOrganizationAsync(data);
 
@@ -115,12 +112,9 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_KeepsPatsAndSshKeysApart()
     {
         var sut = CreateSut();
-        var user = Member("user-1");
-        var privateToken = Token(10);
-        var publicToken = Token(10);
-        var data = CreateAuditData(CreateRawData(
-            privateTokens: [new SessionTokenWithUser { SessionToken = privateToken, User = user }],
-            publicTokens: [new SessionTokenWithUser { SessionToken = publicToken, User = user }]));
+        var privateToken = TestData.Token(10);
+        var publicToken = TestData.Token(10, AccessTokenKind.SshKey);
+        var data = CreateAuditData(CreateSnapshot(tokens: [privateToken, publicToken]));
 
         var result = await sut.AuditOrganizationAsync(data);
 
@@ -132,12 +126,12 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_AuditsMembersAndGuestsButSkipsBuildAndAgentPoolIdentities()
     {
         var sut = CreateSut();
-        var member = Member("member");
-        var guest = new UserDto { Descriptor = "guest", MetaType = UserDto.GuestUserMetaType };
-        var buildIdentity = new UserDto { Descriptor = "build", MetaType = null, Domain = UserDto.BuildUserDomain };
-        var agentPool = new UserDto { Descriptor = "pool", MetaType = null, Domain = UserDto.AgentPoolUserDomain };
-        var unknownMetaType = new UserDto { Descriptor = "other", MetaType = "service" };
-        var data = CreateAuditData(CreateRawData(users: [member, buildIdentity, guest, agentPool, unknownMetaType]));
+        var member = TestData.User("member");
+        var guest = TestData.User("guest", metaType: "guest");
+        var buildIdentity = TestData.User("build", metaType: null, domain: "build");
+        var agentPool = TestData.User("pool", metaType: null, domain: "agentpool");
+        var unknownMetaType = TestData.User("other", metaType: "service");
+        var data = CreateAuditData(CreateSnapshot(users: [member, buildIdentity, guest, agentPool, unknownMetaType]));
 
         var result = await sut.AuditOrganizationAsync(data);
 
@@ -148,18 +142,17 @@ public class AuditorTests
     public async Task AuditOrganizationAsync_AppliesTypePatLimitAndAdminRulesToEachUser()
     {
         var sut = CreateSut();
-        var member = Member("member");
-        var guest = new UserDto { Descriptor = "guest", MetaType = UserDto.GuestUserMetaType };
+        var member = TestData.User("member");
+        var guest = TestData.User("guest", metaType: "guest");
         var tokens = Enumerable.Range(0, 4)
-            .Select(_ => new SessionTokenWithUser { SessionToken = Token(10), User = member })
+            .Select(_ => TestData.Token(10, owner: member))
             .ToArray();
-        var data = CreateAuditData(CreateRawData(
+        var data = CreateAuditData(CreateSnapshot(
             users: [member, guest],
-            privateTokens: tokens,
-            entitlements: [new GetUserEntitlementsByUserEntitlementIdResponseDto { User = member }],
-            memberships: new Dictionary<string, GroupDto[]>
+            tokens: tokens,
+            memberships: new Dictionary<string, IReadOnlyList<OrganizationGroup>>
             {
-                ["member"] = [new GroupDto { PrincipalName = "[contoso]\\Project Collection Administrators" }],
+                ["member"] = [TestData.Group("[contoso]\\Project Collection Administrators")],
             }));
 
         var result = await sut.AuditOrganizationAsync(data);
@@ -194,7 +187,7 @@ public class AuditorTests
         return new Auditor(dateTimeService.Object);
     }
 
-    private static CreateAuditData CreateAuditData(RawAuditData? rawData)
+    private static CreateAuditData CreateAuditData(OrganizationSnapshot? snapshot)
     {
         return new CreateAuditData
         {
@@ -204,41 +197,15 @@ public class AuditorTests
                 OrganizationName = "contoso",
                 ExpiresAfter = TimeSpan.FromHours(1),
             },
-            ExportedData = rawData,
+            ExportedData = snapshot,
         };
     }
 
-    private static RawAuditData CreateRawData(
-        UserDto[]? users = null,
-        SessionTokenWithUser[]? privateTokens = null,
-        SessionTokenWithUser[]? publicTokens = null,
-        GetUserEntitlementsByUserEntitlementIdResponseDto[]? entitlements = null,
-        Dictionary<string, GroupDto[]>? memberships = null)
+    private static OrganizationSnapshot CreateSnapshot(
+        OrganizationUser[]? users = null,
+        AccessToken[]? tokens = null,
+        Dictionary<string, IReadOnlyList<OrganizationGroup>>? memberships = null)
     {
-        return new RawAuditData
-        {
-            AllUsers = users ?? [],
-            PrivateSessionTokenDetailsWithUser = privateTokens ?? [],
-            PublicSessionTokenDetailsWithUser = publicTokens ?? [],
-            UsersWithProjectEntitlements = entitlements ?? [],
-            UserGroupMemberships = memberships ?? new Dictionary<string, GroupDto[]>(),
-        };
-    }
-
-    private static UserDto Member(string descriptor)
-    {
-        return new UserDto { Descriptor = descriptor, MetaType = UserDto.MemberUserMetaType };
-    }
-
-    private static SessionTokenDto Token(int daysValid, string scope = "vso.code", List<string>? accounts = null)
-    {
-        var from = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-        return new SessionTokenDto
-        {
-            ValidFrom = from.ToString("o"),
-            ValidTo = from.AddDays(daysValid).ToString("o"),
-            Scope = scope,
-            TargetAccounts = accounts,
-        };
+        return TestData.Snapshot(users: users, tokens: tokens, memberships: memberships);
     }
 }

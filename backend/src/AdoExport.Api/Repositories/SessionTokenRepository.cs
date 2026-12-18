@@ -3,8 +3,7 @@ using AdoExport.Api.Controllers;
 using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
 using AdoExport.Auditing;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Api.Repositories;
 
@@ -25,7 +24,7 @@ public class SessionTokenRepository : ISessionTokenRepository
     }
 
     /// <inheritdoc />
-    public async Task<SessionTokenDto[]> GetAllSessionTokensByUserDescriptorAsync(string userDescriptor)
+    public async Task<AccessToken[]> GetAllSessionTokensByUserDescriptorAsync(string userDescriptor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userDescriptor);
 
@@ -43,34 +42,34 @@ public class SessionTokenRepository : ISessionTokenRepository
     }
 
     /// <inheritdoc />
-    public async Task<SessionTokenDto[]> GetPatsByUserDescriptorAsync(string userDescriptor)
+    public async Task<AccessToken[]> GetPatsByUserDescriptorAsync(string userDescriptor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userDescriptor);
 
         var exportData = await GetExportDataAsync().ConfigureAwait(false);
 
         return exportData
-            .PrivateSessionTokenDetailsWithUser
-            .Where(token => string.Equals(token.User.Descriptor, userDescriptor, StringComparison.OrdinalIgnoreCase))
-            .Select(token => token.SessionToken)
+            .Tokens
+            .Where(token => token.Kind == AccessTokenKind.PersonalAccessToken
+                && string.Equals(token.Owner.Descriptor, userDescriptor, StringComparison.OrdinalIgnoreCase))
             .ToArray();
     }
 
     /// <inheritdoc />
-    public async Task<SessionTokenDto[]> GetSshKeysByUserDescriptorAsync(string userDescriptor)
+    public async Task<AccessToken[]> GetSshKeysByUserDescriptorAsync(string userDescriptor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userDescriptor);
 
         var exportData = await GetExportDataAsync().ConfigureAwait(false);
 
         return exportData
-            .PublicSessionTokenDetailsWithUser
-            .Where(token => string.Equals(token.User.Descriptor, userDescriptor, StringComparison.OrdinalIgnoreCase))
-            .Select(token => token.SessionToken)
+            .Tokens
+            .Where(token => token.Kind == AccessTokenKind.SshKey
+                && string.Equals(token.Owner.Descriptor, userDescriptor, StringComparison.OrdinalIgnoreCase))
             .ToArray();
     }
 
-    private async Task<RawAuditData> GetExportDataAsync()
+    private async Task<OrganizationSnapshot> GetExportDataAsync()
     {
         if (_auditData is null)
         {

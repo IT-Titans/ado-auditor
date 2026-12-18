@@ -1,56 +1,32 @@
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Rules.Users;
 
 public class UserTypeAuditRule : AuditRule, IUserAuditRule
 {
-    public UserTypeAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public UserTypeAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
     /// <inheritdoc />
-    public RuleResult Audit(UserDto auditee)
+    public RuleResult Audit(OrganizationUser auditee)
     {
         Guard.IsNotNull(auditee);
 
-        if (string.Equals(auditee.MetaType, UserDto.GuestUserMetaType, StringComparison.OrdinalIgnoreCase))
+        AuditRuleReason reason = auditee.Kind switch
         {
-            return new RuleResult()
-            {
-                Reason = new UserIsOfTypeGuestReason(auditee),
-            };
-        }
-
-        if (auditee.MetaType is null && string.Equals(auditee.Domain, UserDto.BuildUserDomain, StringComparison.OrdinalIgnoreCase))
-        {
-            return new RuleResult()
-            {
-                Reason = new UserIsOfTypeBuildAgentReason(auditee),
-            };
-        }
-
-        if (auditee.MetaType is null && string.Equals(auditee.Domain, UserDto.AgentPoolUserDomain, StringComparison.OrdinalIgnoreCase))
-        {
-            return new RuleResult()
-            {
-                Reason = new UserIsOfTypeAgentPoolReason(auditee),
-            };
-        }
-
-        if (string.Equals(auditee.MetaType, UserDto.MemberUserMetaType, StringComparison.OrdinalIgnoreCase))
-        {
-            return new RuleResult()
-            {
-                Reason = new UserIsOfTypeMemberReason(auditee),
-            };
-        }
+            UserKind.Guest => new UserIsOfTypeGuestReason(auditee),
+            UserKind.BuildIdentity => new UserIsOfTypeBuildAgentReason(auditee),
+            UserKind.AgentPoolIdentity => new UserIsOfTypeAgentPoolReason(auditee),
+            UserKind.Member => new UserIsOfTypeMemberReason(auditee),
+            _ => new UserIsOfTypeUnknownReason(auditee),
+        };
 
         return new RuleResult()
         {
-            Reason = new UserIsOfTypeUnknownReason(auditee),
+            Reason = reason,
         };
     }
 }

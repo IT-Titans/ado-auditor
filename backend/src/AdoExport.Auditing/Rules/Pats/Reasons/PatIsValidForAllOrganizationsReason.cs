@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Pats.Reasons;
 
 public class PatIsValidForAllOrganizationsReason : PatAuditRuleReason
 {
-    public PatIsValidForAllOrganizationsReason(SessionTokenDto model)
+    public PatIsValidForAllOrganizationsReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Critical;

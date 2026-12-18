@@ -55,6 +55,11 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
                     return Result.Fail(new ExceptionalError("Failed gathering data for audit", e));
             }
         }
+        catch (IncompleteAnswerException e)
+        {
+            _logger.LogWarning("Azure DevOps answered with incomplete data: {Entry}.{Member}", e.Entry, e.Member);
+            return Result.Fail(new IncompleteAnswerError(e.Entry, e.Member));
+        }
         catch (NonJsonResponseException e)
         {
             // Azure DevOps answers a call it does not accept with its HTML sign-in page.
@@ -87,12 +92,15 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
         var allSingleUserEntitlementsResponse = await _client
             .GetUserEntitlementsByUserIdsAsync(
                 allUserEntitlements
-                    .Select(userEntitlement => userEntitlement.Id).ToArray(),
+                    .Select(userEntitlement => RequiredMember.Text(userEntitlement.Id, "userEntitlement", "id")).ToArray(),
                 cancellationToken);
 
+        var entitledUserDescriptors = allUserEntitlements
+            .Select(entitlement => entitlement.User?.Descriptor ?? throw new IncompleteAnswerException("userEntitlement", "user.descriptor"))
+            .ToHashSet(StringComparer.Ordinal);
+
         var usersWithoutEntitlements = allUsers
-            .Where(user =>
-                allUserEntitlements.Any(entitlement => entitlement.User.Descriptor == user.Descriptor) == false)
+            .Where(user => user.Descriptor is null || entitledUserDescriptors.Contains(user.Descriptor) == false)
             .ToArray();
 
         var usersWithEntitlements = allUsers.Except(usersWithoutEntitlements).ToArray();
@@ -101,7 +109,7 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
             .Join(
                 allSingleUserEntitlementsResponse,
                 user => user.Descriptor,
-                entitlement => entitlement.User.Descriptor,
+                entitlement => entitlement.User?.Descriptor ?? throw new IncompleteAnswerException("userEntitlement", "user.descriptor"),
                 (user, entitlement) => new UserWithProjectEntitlementMapping()
                 { User = user, Entitlement = entitlement, })
             .ToArray();

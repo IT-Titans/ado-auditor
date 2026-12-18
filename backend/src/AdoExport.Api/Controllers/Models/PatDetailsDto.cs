@@ -8,7 +8,7 @@ public class PatDetailsDto
     public required string Id { get; init; }
 
     [JsonPropertyName("name")]
-    public required string Name { get; init; }
+    public required string? Name { get; init; }
 
     [JsonPropertyName("user")]
     public required PatDetailsUserDto? User { get; init; }

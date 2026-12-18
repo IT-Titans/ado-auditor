@@ -4,6 +4,7 @@ using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
 using AdoExport.Auditing;
 using AdoExport.Client.AdoApi;
+using AdoExport.Client.AdoApi.Errors;
 using AdoExport.Client.AdoApi.Models;
 using AdoExport.Common.Errors;
 
@@ -264,6 +265,93 @@ public static class AuditServiceTests
         }
 
         [Test]
+        public Task ReturnsIncompleteAnswerErrorAndAuditsNothingWhenTheAnswerLacksARequiredMember()
+        {
+            var fixture = CreateFixture();
+
+            var auditId = fixture.Create<Guid>();
+            var auditKey = auditId.ToString();
+
+            fixture.Inject(CreateCacheConfiguration());
+
+            var incomplete = CreateRawAuditData(new UserDto() { Descriptor = null! });
+
+            var retrieveAuditDataServiceMock = fixture.Freeze<Mock<IRetrieveAuditDataService>>();
+            retrieveAuditDataServiceMock
+                .Setup(m => m.GetRawAuditDataAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result.Ok(incomplete));
+
+            var auditorMock = fixture.Freeze<Mock<IAuditor>>();
+            var createAuditDataCacheMock = fixture.Freeze<Mock<ICreateAuditDataCache>>();
+            var auditCacheMock = fixture.Freeze<Mock<IAuditCache>>();
+
+            var auditKeyBearer = new ScopedAuditKeyBearer();
+            fixture.Inject(auditKeyBearer);
+
+            var userDataCacheMock = fixture.Freeze<Mock<IUserDataCache>>();
+            userDataCacheMock
+                .Setup(m => m.GetAsync(auditKey))
+                .ReturnsAsync(CreateUserCredentials());
+
+            var sut = fixture.Create<AuditService>();
+
+            return auditKeyBearer.ScopedAsync(auditKey, async () =>
+            {
+                var result = await sut.CreateAuditAsync(auditId, CancellationToken.None);
+
+                result.IsFailed.Should().BeTrue();
+                result.Errors.Should().ContainSingle().Which.Should().BeOfType<IncompleteAnswerError>()
+                    .Which.Message.Should().Contain("'user.descriptor'");
+
+                auditorMock.Verify(m => m.AuditOrganizationAsync(It.IsAny<CreateAuditData>()), Times.Never);
+                auditCacheMock.Verify(m => m.SetAsync(It.IsAny<string>(), It.IsAny<Audit>()), Times.Never);
+                createAuditDataCacheMock.Verify(m => m.SetAsync(It.IsAny<string>(), It.IsAny<CreateAuditData>()), Times.Never);
+            });
+        }
+
+        [Test]
+        public Task HandsTheMappedSnapshotToTheAuditor()
+        {
+            var fixture = CreateFixture();
+
+            var auditId = fixture.Create<Guid>();
+            var auditKey = auditId.ToString();
+
+            fixture.Inject(CreateCacheConfiguration());
+
+            var raw = CreateRawAuditData(new UserDto() { Descriptor = "aad.alice", MetaType = "member" });
+
+            var retrieveAuditDataServiceMock = fixture.Freeze<Mock<IRetrieveAuditDataService>>();
+            retrieveAuditDataServiceMock
+                .Setup(m => m.GetRawAuditDataAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result.Ok(raw));
+
+            CreateAuditData? audited = null;
+            var auditorMock = fixture.Freeze<Mock<IAuditor>>();
+            auditorMock
+                .Setup(m => m.AuditOrganizationAsync(It.IsAny<CreateAuditData>()))
+                .Callback<CreateAuditData>(data => audited = data)
+                .ReturnsAsync(Result.Ok(CreateAudit()));
+
+            var auditKeyBearer = new ScopedAuditKeyBearer();
+            fixture.Inject(auditKeyBearer);
+
+            var userDataCacheMock = fixture.Freeze<Mock<IUserDataCache>>();
+            userDataCacheMock
+                .Setup(m => m.GetAsync(auditKey))
+                .ReturnsAsync(CreateUserCredentials());
+
+            var sut = fixture.Create<AuditService>();
+
+            return auditKeyBearer.ScopedAsync(auditKey, async () =>
+            {
+                await sut.CreateAuditAsync(auditId, CancellationToken.None);
+
+                audited!.ExportedData!.Users.Should().ContainSingle().Which.Descriptor.Should().Be("aad.alice");
+            });
+        }
+
+        [Test]
         public Task PersistsAuditDataOnSuccess()
         {
             var fixture = CreateFixture();
@@ -330,11 +418,11 @@ public static class AuditServiceTests
         });
     }
 
-    private static RawAuditData CreateRawAuditData()
+    private static RawAuditData CreateRawAuditData(params UserDto[] users)
     {
         return new RawAuditData()
         {
-            AllUsers = [],
+            AllUsers = users,
             PrivateSessionTokenDetailsWithUser = [],
             PublicSessionTokenDetailsWithUser = [],
             UserGroupMemberships = new Dictionary<string, GroupDto[]>(),

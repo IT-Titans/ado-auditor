@@ -30,12 +30,11 @@ public class ModelDeserialisationTests
     }
 
     [Test]
-    public void UserDto_without_metaType_deserialises_to_null_and_displays_as_unknown()
+    public void UserDto_without_metaType_deserialises_to_null()
     {
         var user = JsonSerializer.Deserialize<UserDto>("""{"descriptor":"aad.AAAA"}""")!;
 
         user.MetaType.Should().BeNull();
-        user.DisplayableMetaType().Should().Be("unknown");
     }
 
     [Test]
@@ -52,14 +51,13 @@ public class ModelDeserialisationTests
         group.DisplayName.Should().Be("Admins");
         group.Description.Should().Be("desc");
         group.PrincipalName.Should().Be("[p]\\Admins");
-        group.MailAddress.Should().BeNull();
         group.Origin.Should().Be("vsts");
         group.OriginId.Should().Be("o-2");
         group.Url.Should().Be("https://g");
-        group.Links.Self.Href.Should().Be("h1");
-        group.Links.Memberships.Href.Should().Be("h2");
-        group.Links.MembershipState.Href.Should().Be("h3");
-        group.Links.StorageKey.Href.Should().Be("h4");
+        group.Links!.Self!.Href.Should().Be("h1");
+        group.Links!.Memberships!.Href.Should().Be("h2");
+        group.Links!.MembershipState!.Href.Should().Be("h3");
+        group.Links!.StorageKey!.Href.Should().Be("h4");
     }
 
     [Test]
@@ -72,8 +70,8 @@ public class ModelDeserialisationTests
 
         var entitlement = JsonSerializer.Deserialize<ProjectEntitlementsDto>(json)!;
 
-        entitlement.ProjectReference.Id.Should().Be("p1");
-        entitlement.Group.DisplayName.Should().Be("Admins");
+        entitlement.ProjectReference!.Id.Should().Be("p1");
+        entitlement.Group!.DisplayName.Should().Be("Admins");
         entitlement.ProjectPermissionInherited.Should().Be("notSet");
         entitlement.AssignmentSource.Should().Be("unknown");
     }
@@ -158,7 +156,7 @@ public class ModelDeserialisationTests
     [Test]
     public void Envelope_without_a_value_array_leaves_Value_null()
     {
-        // Documents the hazard behind the #nullable disable in the DTOs: nothing guarantees Value is set.
+        // Nothing guarantees Value is set, which is why the member is nullable.
         JsonSerializer.Deserialize<GetAllUsersResponseDto>("""{"count":0}""")!.Value.Should().BeNull();
     }
 
@@ -172,8 +170,6 @@ public class ModelDeserialisationTests
     [Test]
     public void Extensions_reject_null_receivers()
     {
-        FluentActions.Invoking(() => ((UserDto)null!).DisplayableMetaType()).Should().Throw<ArgumentNullException>();
         FluentActions.Invoking(() => ((UserDto)null!).IsRealUserType()).Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => ((AccessLevelDto)null!).IsActive()).Should().Throw<ArgumentNullException>();
     }
 }

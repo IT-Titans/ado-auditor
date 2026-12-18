@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Pats.Reasons;
 
 public class PatExpiresInOverHalfAYearReason : PatAuditRuleReason
 {
-    public PatExpiresInOverHalfAYearReason(SessionTokenDto model)
+    public PatExpiresInOverHalfAYearReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Critical;

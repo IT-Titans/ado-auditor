@@ -1,12 +1,13 @@
 ﻿using System.Collections.Concurrent;
 
+using AdoExport.Api.Auditing;
 using AdoExport.Api.Controllers.Models;
 using AdoExport.Api.Errors;
 using AdoExport.Api.Formatters;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
 
@@ -65,7 +66,7 @@ public class UsersFacade : IUsersFacade
         var userDtos = await _userRepository.GetAllUsersAsync().ConfigureAwait(false);
 
         var userEntries = new List<UserEntryDto>();
-        foreach (var userDto in userDtos.Where(user => user.IsRealUserType()))
+        foreach (var userDto in userDtos.Where(user => user.IsRealUser))
         {
             var userAuditResults = audit.UserAuditResults
                 .Where(userResult => string.Equals(userResult.Auditee.Descriptor, userDto.Descriptor, StringComparison.OrdinalIgnoreCase))
@@ -86,7 +87,7 @@ public class UsersFacade : IUsersFacade
             {
                 Id = userDto.Descriptor,
                 UserName = userDto.DisplayName,
-                IsActive = accessLevel.IsActive(),
+                IsActive = accessLevel.IsActive,
                 MetaType = userDto.DisplayableMetaType(),
                 AffectedUserRulesCounts = new TotalSeverityCountsDto()
                 {
@@ -148,7 +149,7 @@ public class UsersFacade : IUsersFacade
         var allPatAuditResults = (audit.PatAuditResults.Concat(audit.SshKeysAuditResults))
             .ToArray();
 
-        var allPatAuditResultsForGivenUser = new List<AuditResult<SessionTokenDto>>();
+        var allPatAuditResultsForGivenUser = new List<AuditResult<AccessToken>>();
         foreach (var patAuditResult in allPatAuditResults)
         {
             var patUser = await _userRepository.GetUserByUserIdAsync(patAuditResult.Auditee.UserId).ConfigureAwait(false);
@@ -189,8 +190,8 @@ public class UsersFacade : IUsersFacade
                     Name = userDto.DisplayName,
                 },
                 Name = auditee.DisplayName,
-                CreatedAt = DateTime.Parse(auditee.ValidFrom).FormatForFrontend(),
-                ExpiresIn = DateTime.Parse(auditee.ValidTo).FormatForFrontend(),
+                CreatedAt = auditee.ValidFrom.UtcDateTime.FormatForFrontend(),
+                ExpiresIn = auditee.ValidTo.UtcDateTime.FormatForFrontend(),
                 Scopes = auditee.Scope.Split(' '),
                 AffectedPatRulesCounts = new TotalSeverityCountsDto()
                 {
@@ -217,7 +218,7 @@ public class UsersFacade : IUsersFacade
             {
                 Id = userDto.Descriptor,
                 UserName = userDto.DisplayName,
-                IsActive = accessLevel.IsActive(),
+                IsActive = accessLevel.IsActive,
                 MetaType = userDto.DisplayableMetaType(),
             },
             PatsSummary = new TotalSeverityCountsDto()

@@ -1,16 +1,15 @@
-﻿using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.SshKeys;
 
-public class SshKeysAuditRules : AuditRules<SessionTokenDto>
+public class SshKeysAuditRules : AuditRules<AccessToken>
 {
-    public SshKeysAuditRules(RawAuditData rawAuditData)
+    public SshKeysAuditRules(OrganizationSnapshot snapshot)
     {
         Rules =
         [
-            new SshKeyExpiryAuditRule(rawAuditData),
-            new SshKeyValidForAllOrganizationsAuditRule(rawAuditData),
+            new SshKeyExpiryAuditRule(snapshot),
+            new SshKeyValidForAllOrganizationsAuditRule(snapshot),
         ];
     }
 }

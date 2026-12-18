@@ -92,8 +92,8 @@ public class PatsFacade : IPatsFacade
                 Id = auditee.AuthorizationId,
                 User = patUser,
                 Name = auditee.DisplayName,
-                CreatedAt = DateTime.Parse(auditee.ValidFrom).FormatForFrontend(),
-                ExpiresIn = DateTime.Parse(auditee.ValidTo).FormatForFrontend(),
+                CreatedAt = auditee.ValidFrom.UtcDateTime.FormatForFrontend(),
+                ExpiresIn = auditee.ValidTo.UtcDateTime.FormatForFrontend(),
                 Scopes = auditee.Scope.Split(' '),
                 AffectedPatRulesCounts = new TotalSeverityCountsDto()
                 {
@@ -193,8 +193,8 @@ public class PatsFacade : IPatsFacade
                 Id = auditee.AuthorizationId,
                 User = patUser,
                 Name = auditee.DisplayName,
-                CreatedAt = DateTime.Parse(auditee.ValidFrom).FormatForFrontend(),
-                ExpiresIn = DateTime.Parse(auditee.ValidTo).FormatForFrontend(),
+                CreatedAt = auditee.ValidFrom.UtcDateTime.FormatForFrontend(),
+                ExpiresIn = auditee.ValidTo.UtcDateTime.FormatForFrontend(),
                 Scopes = auditee.Scope.Split(' '),
                 AffectedPatRulesCounts = new TotalSeverityCountsDto()
                 {

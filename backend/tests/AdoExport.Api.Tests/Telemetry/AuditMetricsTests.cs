@@ -48,6 +48,7 @@ public class AuditMetricsTests
             (ControllerApiFactory.OrganizationInvalidPat, HttpStatusCode.Unauthorized, "token_rejected"),
             (ControllerApiFactory.OrganizationThrottled, HttpStatusCode.ServiceUnavailable, "throttled"),
             (ControllerApiFactory.OrganizationTimedOut, HttpStatusCode.GatewayTimeout, "timed_out"),
+            (ControllerApiFactory.OrganizationIncompleteAnswer, HttpStatusCode.BadGateway, "incomplete_answer"),
             (ControllerApiFactory.OrganizationUnexpectedFailure, HttpStatusCode.InternalServerError, "failed"),
         };
 
