@@ -36,9 +36,16 @@ describe("overallSummarySeverity", () => {
     expect(overallSummarySeverity([undefined, summary(0, 0, 0), summary(0, 2, 0)])).toBe("warning");
   });
 
-  it("lets the first summary with any count decide, even if a later one is worse", () => {
-    // Kept as it was in the page: an ok in the first summary hides a critical in the second.
-    expect(overallSummarySeverity([summary(0, 0, 3), summary(4, 0, 0)])).toBe("ok");
+  it("lets the worst severity over all summaries win, not the first summary with a count", () => {
+    expect(overallSummarySeverity([summary(0, 0, 3), summary(4, 0, 0)])).toBe("critical");
+    expect(overallSummarySeverity([summary(0, 0, 3), summary(0, 1, 0)])).toBe("warning");
+    expect(overallSummarySeverity([summary(0, 2, 0), summary(0, 0, 5), summary(1, 0, 0)])).toBe("critical");
+  });
+
+  it("keeps the result when the first summary already is the worst", () => {
+    expect(overallSummarySeverity([summary(1, 0, 0), summary(0, 3, 3)])).toBe("critical");
+    expect(overallSummarySeverity([summary(0, 1, 0), summary(0, 0, 3)])).toBe("warning");
+    expect(overallSummarySeverity([summary(0, 0, 1), summary(0, 0, 3)])).toBe("ok");
   });
 });
 

@@ -11,22 +11,36 @@ const emit = defineEmits<{
 }>();
 
 const toast = useToast();
+
+// The name and the address are optional. A field that was typed into and cleared again holds
+// an empty string, which counts as not given and is sent as null, like a field never touched.
+const blankToNull = (value: string | null) =>
+  value === null || value.trim() === "" ? null : value;
+
 const sendIdeaFormSchema = v.object({
   acceptedDataPolicy: v.pipe(
     v.boolean(),
     v.literal(true, "You must accept the data policy.")
   ),
-  name: v.nullable(
-    v.pipe(v.string(), v.maxLength(200, "The name can have max 200 characters"))
+  name: v.pipe(
+    v.nullable(v.string()),
+    v.transform(blankToNull),
+    v.nullable(
+      v.pipe(v.string(), v.maxLength(200, "The name can have max 200 characters"))
+    )
   ),
-  email: v.nullable(
-    v.pipe(
-      v.string(),
-      v.maxLength(
-        300,
-        "Your email has a wrong format. Please add a valid email address."
-      ),
-      v.email("Please enter a valid email address")
+  email: v.pipe(
+    v.nullable(v.string()),
+    v.transform(blankToNull),
+    v.nullable(
+      v.pipe(
+        v.string(),
+        v.maxLength(
+          300,
+          "Your email has a wrong format. Please add a valid email address."
+        ),
+        v.email("Please enter a valid email address")
+      )
     )
   ),
   feedback: v.pipe(
@@ -46,34 +60,38 @@ const state = reactive({
 });
 
 async function onSubmit(event: FormSubmitEvent<SendIdeaFormSchema>) {
-  await $fetch("/api/feedback", {
-    method: "POST",
-    body: {
-      acceptedDataPolicy: event.data.acceptedDataPolicy,
-      name: event.data.name,
-      email: event.data.email,
-      feedback: event.data.feedback,
-    },
-    query: {
-      auditId: props.auditId,
-    },
-    onResponse: () => {
-      toast.add({
-        title: "Successfully submit idea",
-        description: "Thank you for submitting your idea for ADO Auditor!",
-        color: "info",
-      });
-      emit("close");
-    },
-    onResponseError: ({ response }) => {
-      console.error("Error sending idea:", response);
-      toast.add({
-        title: "Error",
-        description: "There was an error sending your idea. Please try again.",
-        color: "error",
-      });
-    },
+  try {
+    // $fetch rejects for an error status and for a request without an answer, so the
+    // success message below is reached only when the backend accepted the feedback.
+    await $fetch("/api/feedback", {
+      method: "POST",
+      body: {
+        acceptedDataPolicy: event.data.acceptedDataPolicy,
+        name: event.data.name,
+        email: event.data.email,
+        feedback: event.data.feedback,
+      },
+      query: {
+        auditId: props.auditId,
+      },
+    });
+  } catch (error) {
+    // The error of $fetch carries the request with the text of the form; only its message is logged.
+    console.error("Error sending idea:", error instanceof Error ? error.message : "no answer");
+    toast.add({
+      title: "Error",
+      description: "There was an error sending your idea. Please try again.",
+      color: "error",
+    });
+    return;
+  }
+
+  toast.add({
+    title: "Successfully submit idea",
+    description: "Thank you for submitting your idea for ADO Auditor!",
+    color: "info",
   });
+  emit("close");
 }
 </script>
 

@@ -232,4 +232,19 @@ describe("FormStartAudit after hydration", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain("An unknown error has occurred."));
     expect(wrapper.text()).not.toContain("Azure DevOps is limiting");
   });
+
+  it("says that the service did not answer when the request fails without a response", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Something went wrong!"));
+    expect(wrapper.text()).toContain("The service did not answer.");
+    expect(navigateToMock).not.toHaveBeenCalled();
+  });
 });

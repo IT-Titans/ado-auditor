@@ -10,3 +10,7 @@
 - The backend now answers `GET /healthz` for the health check of a hosting platform. It needs neither the cache, nor mail, nor Azure DevOps, and it is not counted by the rate limiter
 - `GET /api/version` reports the version and the commit an image was built from, on the backend and, together with the answer of the backend, on the frontend. The frontend has its own `GET /healthz` as well. The commit comes in as the build argument `ADOAUDITOR_SOURCE_COMMIT`
 - The footer of the PDF report now shows the version of ADO Auditor that produced it
+- A feedback that could not be sent no longer says "Successfully submit idea" and closes the form. The form now shows only the error message, stays open and keeps what you typed, also when the service does not answer at all. Before, an error status showed the thanks first and then the error, and a missing answer showed nothing
+- In the feedback form, a name or an email address that was typed and then deleted again counts as not given. Before, the empty email field blocked the form with "Please enter a valid email address"
+- The audit form now says so when the service does not answer, with "The service did not answer. Please check your connection and start the audit again." Before, it showed no message
+- On the page of a user, the icon at "Other Resources of User" now shows the worst severity of the tokens, groups and projects. Before, the first of them with any finding decided, so an "ok" for tokens hid a "critical" for groups
