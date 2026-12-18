@@ -37,6 +37,21 @@ for it to finish and are then built and deployed together, in a single run for t
 of them. A commit merged during a run therefore gets no run of its own, and its
 deployment starts only after the run before it has ended.
 
+### Toolchain
+
+Both pipelines take their tools from files in the repository and not from whatever is
+current on the day of a run:
+
+| Tool | Where the version stands | Who raises it |
+| --- | --- | --- |
+| Image of the build agent and the runner | `pool` in `azure-pipelines.yml` and `runs-on` in `ci.yml`, the same image in both | By hand, both files together |
+| .NET SDK | [`global.json`](../../global.json) | Dependabot |
+| ReportGenerator, which merges the coverage reports | [`backend/.config/dotnet-tools.json`](../../backend/.config/dotnet-tools.json) | Dependabot |
+| GitHub Actions | The commit each action is pinned to in `ci.yml` | Dependabot |
+
+The base images in the two Dockerfiles follow their major version (`sdk:10.0`,
+`node:22-alpine`) and are not pinned to a digest.
+
 ## Health and version
 
 Both containers answer four routes that need no login. The backend and the frontend each
