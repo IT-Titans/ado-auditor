@@ -143,7 +143,7 @@ public sealed class AdoApiClient : IAdoApiClient
             var allUsersResponse = JsonSerializer.Deserialize<GetAllUsersResponseDto>(responseContent) ??
                                    throw new SerializationException("Failed to deserialize all users");
 
-            users.AddRange(allUsersResponse.Value);
+            users.AddRange(allUsersResponse.Value ?? throw new SerializationException("Failed to deserialize the users"));
             continuationToken = allUsersResponse.ContinuationToken;
         } while (string.IsNullOrEmpty(continuationToken) == false);
 
@@ -184,7 +184,7 @@ public sealed class AdoApiClient : IAdoApiClient
             var allSessionTokensResponse = JsonSerializer.Deserialize<GetSessionTokenDetailsForPersonalAccessTokenResponseDto>(responseContent) ??
                                            throw new SerializationException("Failed to deserialize all session token details");
 
-            sessionTokens.AddRange(allSessionTokensResponse.Value);
+            sessionTokens.AddRange(allSessionTokensResponse.Value ?? throw new SerializationException("Failed to deserialize the session tokens"));
 
             continuationToken = allSessionTokensResponse.ContinuationToken;
         } while (string.IsNullOrEmpty(continuationToken) == false);
@@ -198,7 +198,7 @@ public sealed class AdoApiClient : IAdoApiClient
         await Parallel.ForEachAsync(users, CreateParallelOptions(cancellationToken), async (user, token) =>
             {
                 // Get User entitlements for a specific user using the userId -> contains a list of projectEntitlements and groupAssignments
-                var sessionTokenDetailsResponse = await GetSessionTokenDetailsForPersonalAccessTokenAsync(user.Descriptor, isPublic, token)
+                var sessionTokenDetailsResponse = await GetSessionTokenDetailsForPersonalAccessTokenAsync(RequiredMember.Text(user.Descriptor, "user", "descriptor"), isPublic, token)
                     .ConfigureAwait(false);
 
                 foreach (var sessionTokenDetail in sessionTokenDetailsResponse)
@@ -298,7 +298,7 @@ public sealed class AdoApiClient : IAdoApiClient
             var allGroupsResponse = JsonSerializer.Deserialize<GetAllGroupsResponseDto>(responseContent) ??
                                            throw new SerializationException("Failed to deserialize all groups");
 
-            groups.AddRange(allGroupsResponse.Value);
+            groups.AddRange(allGroupsResponse.Value ?? throw new SerializationException("Failed to deserialize the groups"));
 
             continuationToken = allGroupsResponse.ContinuationToken;
         } while (string.IsNullOrEmpty(continuationToken) == false);
@@ -326,7 +326,7 @@ public sealed class AdoApiClient : IAdoApiClient
         var membershipsResponse = JsonSerializer.Deserialize<GetSubjectMembershipsResponseDto>(responseContent) ??
                throw new SerializationException("Failed to deserialize subject memberships groups");
 
-        return membershipsResponse.Value;
+        return membershipsResponse.Value ?? throw new SerializationException("Failed to deserialize the subject memberships");
     }
 
     /// <inheritdoc />
@@ -335,14 +335,15 @@ public sealed class AdoApiClient : IAdoApiClient
         var userGroupMemberships = new ConcurrentDictionary<string, GroupDto[]>();
         await Parallel.ForEachAsync(usersToMatch, CreateParallelOptions(cancellationToken), async (user, token) =>
             {
-                var memberships = await GetMembershipsAsync(user.Descriptor, token).ConfigureAwait(false);
+                var descriptor = RequiredMember.Text(user.Descriptor, "user", "descriptor");
+                var memberships = await GetMembershipsAsync(descriptor, token).ConfigureAwait(false);
                 var groups = new List<GroupDto>();
                 foreach (var membership in memberships)
                 {
                     groups.AddRange(allGroups.Where(group => group.Descriptor == membership.ContainerDescriptor));
                 }
 
-                userGroupMemberships.TryAdd(user.Descriptor, groups.ToArray());
+                userGroupMemberships.TryAdd(descriptor, groups.ToArray());
             })
             .ConfigureAwait(false);
 
@@ -355,19 +356,22 @@ public sealed class AdoApiClient : IAdoApiClient
         Guard.IsNotNull(allGroups);
 
         var groupsByDescriptor = new Dictionary<string, GroupDto>(StringComparer.Ordinal);
+        var groupDescriptors = new List<(GroupDto Group, string Descriptor)>(allGroups.Length);
         foreach (var group in allGroups)
         {
-            groupsByDescriptor.TryAdd(group.Descriptor, group);
+            var descriptor = group.Descriptor ?? throw new IncompleteAnswerException("group", "descriptor");
+            groupDescriptors.Add((group, descriptor));
+            groupsByDescriptor.TryAdd(descriptor, group);
         }
 
         var visitedGroups = new HashSet<string>(StringComparer.Ordinal);
         var toVisit = new Queue<string>();
-        foreach (var administratorsGroup in allGroups.Where(group =>
-                     group.PrincipalName?.EndsWith(OrganizationAdministratorsGroupSuffix, StringComparison.Ordinal) == true))
+        foreach (var (_, descriptor) in groupDescriptors.Where(entry =>
+                     entry.Group.PrincipalName?.EndsWith(OrganizationAdministratorsGroupSuffix, StringComparison.Ordinal) == true))
         {
-            if (visitedGroups.Add(administratorsGroup.Descriptor))
+            if (visitedGroups.Add(descriptor))
             {
-                toVisit.Enqueue(administratorsGroup.Descriptor);
+                toVisit.Enqueue(descriptor);
             }
         }
 
@@ -390,17 +394,18 @@ public sealed class AdoApiClient : IAdoApiClient
             var members = await GetMembersAsync(groupDescriptor, cancellationToken).ConfigureAwait(false);
             foreach (var member in members)
             {
-                if (groupsByDescriptor.ContainsKey(member.MemberDescriptor))
+                var memberDescriptor = member.MemberDescriptor ?? throw new IncompleteAnswerException("membership", "memberDescriptor");
+                if (groupsByDescriptor.ContainsKey(memberDescriptor))
                 {
-                    if (visitedGroups.Add(member.MemberDescriptor))
+                    if (visitedGroups.Add(memberDescriptor))
                     {
-                        toVisit.Enqueue(member.MemberDescriptor);
+                        toVisit.Enqueue(memberDescriptor);
                     }
                 }
                 else
                 {
                     // Users, but also members of a kind that is neither user nor group (e.g. service principals).
-                    administrators.Add(member.MemberDescriptor);
+                    administrators.Add(memberDescriptor);
                 }
             }
         }
@@ -429,7 +434,7 @@ public sealed class AdoApiClient : IAdoApiClient
         var membersResponse = JsonSerializer.Deserialize<GetSubjectMembershipsResponseDto>(responseContent) ??
                throw new SerializationException("Failed to deserialize group members");
 
-        return membersResponse.Value;
+        return membersResponse.Value ?? throw new SerializationException("Failed to deserialize the group members");
     }
 
     private Task<ClientConfig> GetClientConfigAsync()

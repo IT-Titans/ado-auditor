@@ -84,7 +84,7 @@ public static class AuditDataMapper
 
         var mappedUser = new OrganizationUser()
         {
-            Descriptor = RequireText(user.Descriptor, "user", "descriptor"),
+            Descriptor = RequiredMember.Text(user.Descriptor, "user", "descriptor"),
             DisplayName = user.DisplayName,
             MetaType = user.MetaType,
             Domain = user.Domain,
@@ -103,7 +103,7 @@ public static class AuditDataMapper
         {
             Kind = kind,
             Owner = MapUser(tokenWithUser.User, users),
-            AuthorizationId = RequireText(token.AuthorizationId, "token", "authorizationId"),
+            AuthorizationId = RequiredMember.Text(token.AuthorizationId, "token", "authorizationId"),
             UserId = token.UserId,
             DisplayName = token.DisplayName,
             ValidFrom = RequireInstant(token.ValidFrom, "token", "validFrom"),
@@ -117,10 +117,10 @@ public static class AuditDataMapper
     {
         return new UserEntitlement()
         {
-            UserDescriptor = RequireText(entitlement.User?.Descriptor, "userEntitlement", "user.descriptor"),
+            UserDescriptor = RequiredMember.Text(entitlement.User?.Descriptor, "userEntitlement", "user.descriptor"),
             AccessLevel = entitlement.AccessLevel is null
                 ? null
-                : new AccessLevel() { IsActive = entitlement.AccessLevel.IsActive() },
+                : new AccessLevel() { IsActive = string.Equals(entitlement.AccessLevel.Status, "active", StringComparison.OrdinalIgnoreCase) },
         };
     }
 
@@ -130,13 +130,6 @@ public static class AuditDataMapper
         {
             PrincipalName = group.PrincipalName,
         };
-    }
-
-    private static string RequireText(string? value, string entry, string member)
-    {
-        return string.IsNullOrWhiteSpace(value)
-            ? throw new IncompleteAnswerException(entry, member)
-            : value;
     }
 
     /// <summary>

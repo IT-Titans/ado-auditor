@@ -1,7 +1,5 @@
 ﻿using System.Text.Json.Serialization;
 
-#nullable disable
-
 namespace AdoExport.Client.AdoApi.Models;
 
 public class UserDto
@@ -15,38 +13,38 @@ public class UserDto
     public const string AgentPoolUserDomain = "agentpool";
 
     [JsonPropertyName("subjectKind")]
-    public string SubjectKind { get; set; }
+    public string? SubjectKind { get; set; }
 
     [JsonPropertyName("metaType")]
-    public string MetaType { get; set; }
+    public string? MetaType { get; set; }
 
     [JsonPropertyName("directoryAlias")]
-    public string DirectoryAlias { get; set; }
+    public string? DirectoryAlias { get; set; }
 
     [JsonPropertyName("domain")]
-    public string Domain { get; set; }
+    public string? Domain { get; set; }
 
     [JsonPropertyName("principalName")]
-    public string PrincipalName { get; set; }
+    public string? PrincipalName { get; set; }
 
     [JsonPropertyName("mailAddress")]
-    public string MailAddress { get; set; }
+    public string? MailAddress { get; set; }
 
     [JsonPropertyName("origin")]
-    public string Origin { get; set; }
+    public string? Origin { get; set; }
 
     /// <summary>
     ///  This seems to be the user id.
     /// </summary>
     [JsonPropertyName("originId")]
-    public string OriginId { get; set; }
+    public string? OriginId { get; set; }
 
     [JsonPropertyName("displayName")]
-    public string DisplayName { get; set; }
+    public string? DisplayName { get; set; }
 
     [JsonPropertyName("url")]
-    public string Url { get; set; }
+    public string? Url { get; set; }
 
     [JsonPropertyName("descriptor")]
-    public string Descriptor { get; set; }
+    public string? Descriptor { get; set; }
 }

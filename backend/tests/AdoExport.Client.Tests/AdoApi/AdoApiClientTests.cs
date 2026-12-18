@@ -144,11 +144,11 @@ public class AdoApiClientTests
         var result = await Create(StubHttpMessageHandler.Json(json)).GetUserEntitlementsByUserIdAsync("e-1", Ct);
 
         result.Id.Should().Be("e-1");
-        result.User.DisplayName.Should().Be("Ada");
-        result.AccessLevel.IsActive().Should().BeTrue();
+        result.User!.DisplayName.Should().Be("Ada");
+        result.AccessLevel!.Status.Should().Be("active");
         var project = result.ProjectEntitlements.Should().ContainSingle().Subject;
-        project.ProjectReference.Name.Should().Be("Alpha");
-        project.Group.GroupType.Should().Be("projectContributor");
+        project.ProjectReference!.Name.Should().Be("Alpha");
+        project.Group!.GroupType.Should().Be("projectContributor");
     }
 
     [TestCase(null)]
@@ -313,7 +313,7 @@ public class AdoApiClientTests
         var result = await Create(StubHttpMessageHandler.Json(json)).SearchUserEntitlementsAsync(Ct);
 
         result.Should().ContainSingle().Which.Id.Should().Be("e-9");
-        result[0].User.Descriptor.Should().Be("aad.nine");
+        result[0].User!.Descriptor.Should().Be("aad.nine");
     }
 
     // Answers like the endpoint: `total` entries exist, and each answer is the slice that "top" and "skip" ask for.
@@ -394,7 +394,7 @@ public class AdoApiClientTests
 
         var result = await Create(StubHttpMessageHandler.Json(json)).SearchUserEntitlementsAsync(Ct);
 
-        result.Select(e => e.User.Descriptor).Should().Equal("aad.one", "aad.two");
+        result.Select(e => e.User!.Descriptor).Should().Equal("aad.one", "aad.two");
     }
 
     [Test]
@@ -633,6 +633,68 @@ public class AdoApiClientTests
         var act = () => sut.GetUserEntitlementsByUserIdsAsync(["a", "b", "c"], Ct);
 
         (await act.Should().ThrowAsync<HttpRequestException>()).Which.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    // ---- members the audit cannot go on without -----------------------------------------------
+
+    [Test]
+    public async Task An_envelope_without_a_value_array_is_reported_as_SerializationException()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("""{"count":0}"""));
+
+        await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<SerializationException>();
+        await FluentActions.Awaiting(() => sut.GetAllGroupsAsync(Ct)).Should().ThrowAsync<SerializationException>();
+        await FluentActions.Awaiting(() => sut.GetMembershipsAsync("aad.x", Ct)).Should().ThrowAsync<SerializationException>();
+        await FluentActions.Awaiting(() => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync("aad.x", null, Ct)).Should().ThrowAsync<SerializationException>();
+        await FluentActions.Awaiting(() => sut.GetOrganizationAdministratorDescriptorsAsync([AdminsGroup()], Ct)).Should().ThrowAsync<SerializationException>();
+    }
+
+    [Test]
+    public async Task A_user_without_a_descriptor_is_reported_as_an_incomplete_answer_when_its_tokens_are_requested()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("""{"value":[]}"""));
+
+        var thrown = (await FluentActions.Awaiting(() => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync([new UserDto()], null, Ct))
+            .Should().ThrowAsync<IncompleteAnswerException>()).Which;
+
+        thrown.Entry.Should().Be("user");
+        thrown.Member.Should().Be("descriptor");
+    }
+
+    [Test]
+    public async Task A_user_without_a_descriptor_is_reported_as_an_incomplete_answer_when_its_memberships_are_requested()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("""{"value":[]}"""));
+
+        var thrown = (await FluentActions.Awaiting(() => sut.MatchUsersWithGroupMembershipsAsync([new UserDto()], [], Ct))
+            .Should().ThrowAsync<IncompleteAnswerException>()).Which;
+
+        thrown.Entry.Should().Be("user");
+        thrown.Member.Should().Be("descriptor");
+    }
+
+    [Test]
+    public async Task A_group_without_a_descriptor_is_reported_as_an_incomplete_answer_when_the_administrators_are_collected()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("""{"value":[]}"""));
+
+        var thrown = (await FluentActions.Awaiting(() => sut.GetOrganizationAdministratorDescriptorsAsync([new GroupDto()], Ct))
+            .Should().ThrowAsync<IncompleteAnswerException>()).Which;
+
+        thrown.Entry.Should().Be("group");
+        thrown.Member.Should().Be("descriptor");
+    }
+
+    [Test]
+    public async Task A_membership_without_a_member_descriptor_is_reported_as_an_incomplete_answer()
+    {
+        var sut = Create(StubHttpMessageHandler.Json("""{"count":1,"value":[{"containerDescriptor":"vssgp.admins"}]}"""));
+
+        var thrown = (await FluentActions.Awaiting(() => sut.GetOrganizationAdministratorDescriptorsAsync([AdminsGroup()], Ct))
+            .Should().ThrowAsync<IncompleteAnswerException>()).Which;
+
+        thrown.Entry.Should().Be("membership");
+        thrown.Member.Should().Be("memberDescriptor");
     }
 
     [Test]

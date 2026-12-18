@@ -3,16 +3,6 @@
 public static class UserDtoExtensions
 {
     /// <summary>
-    /// Converts the <see cref="UserDto.MetaType" /> of the given <paramref name="userDto" /> to a displayable string.
-    /// </summary>
-    public static string DisplayableMetaType(this UserDto userDto)
-    {
-        Guard.IsNotNull(userDto);
-
-        return userDto.MetaType ?? "unknown";
-    }
-
-    /// <summary>
     /// Determines whether the given <paramref name="userDto" /> represents a user identity (member, guest).
     /// </summary>
     /// <param name="userDto">The user to check.</param>

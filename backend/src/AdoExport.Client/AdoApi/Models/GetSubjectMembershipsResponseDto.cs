@@ -1,7 +1,5 @@
 ﻿using System.Text.Json.Serialization;
 
-#nullable disable
-
 namespace AdoExport.Client.AdoApi.Models;
 
 public class GetSubjectMembershipsResponseDto
@@ -10,5 +8,5 @@ public class GetSubjectMembershipsResponseDto
     public int Count { get; set; }
 
     [JsonPropertyName("value")]
-    public GraphMembershipDto[] Value { get; set; }
+    public GraphMembershipDto[]? Value { get; set; }
 }

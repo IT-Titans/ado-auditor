@@ -87,6 +87,46 @@ public class RetrieveAuditDataServiceTests
     }
 
     [Test]
+    public async Task An_incomplete_answer_becomes_IncompleteAnswerError_naming_the_member()
+    {
+        var client = new Mock<IAdoApiClient>();
+        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new IncompleteAnswerException("user", "descriptor"));
+
+        var result = await CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
+
+        var error = result.Errors.Should().ContainSingle().Which.Should().BeOfType<IncompleteAnswerError>().Which;
+        error.Entry.Should().Be("user");
+        error.Member.Should().Be("descriptor");
+    }
+
+    [TestCase(null, "aad.u", "userEntitlement", "id")]
+    [TestCase("e-1", null, "userEntitlement", "user.descriptor")]
+    public async Task An_entitlement_that_lacks_a_member_becomes_IncompleteAnswerError(string? id, string? userDescriptor, string entry, string member)
+    {
+        var user = new UserDto { Descriptor = "aad.u", MetaType = "member" };
+        var entitlement = new UserEntitlementsDto
+        {
+            Id = id,
+            User = userDescriptor is null ? null : new UserDto { Descriptor = userDescriptor },
+        };
+        var client = new Mock<IAdoApiClient>();
+        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>())).ReturnsAsync([user]);
+        client.Setup(c => c.GetAllGroupsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(c => c.GetOrganizationAdministratorDescriptorsAsync(It.IsAny<GroupDto[]>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(c => c.MatchUsersWithGroupMembershipsAsync(It.IsAny<UserDto[]>(), It.IsAny<GroupDto[]>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        client.Setup(c => c.SearchUserEntitlementsAsync(It.IsAny<CancellationToken>())).ReturnsAsync([entitlement]);
+        client.Setup(c => c.GetUserEntitlementsByUserIdsAsync(It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new GetUserEntitlementsByUserEntitlementIdResponseDto { Id = id, User = entitlement.User }]);
+        client.Setup(c => c.GetSessionTokenDetailsForPersonalAccessTokenAsync(It.IsAny<UserDto[]>(), It.IsAny<bool?>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var result = await CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
+
+        var error = result.Errors.Should().ContainSingle().Which.Should().BeOfType<IncompleteAnswerError>().Which;
+        error.Entry.Should().Be(entry);
+        error.Member.Should().Be(member);
+    }
+
+    [Test]
     public async Task Cancellation_requested_by_the_caller_becomes_RequestWasCanceledError()
     {
         using var cts = new CancellationTokenSource();

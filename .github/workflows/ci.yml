@@ -52,6 +52,17 @@ jobs:
       - name: Check the code format
         run: dotnet format backend/AdoExport.Api.sln --verify-no-changes
 
+      # Nullable annotations are honest everywhere in the backend source. A file that switches
+      # them off hides a member that can be null from the compiler, which is how the DTOs of
+      # the client used to pass missing members on unseen. Remove the directive and annotate
+      # the member that can be missing.
+      - name: Check that no source file switches off nullable annotations
+        run: |
+          if grep -rn --include="*.cs" --exclude-dir=obj --exclude-dir=bin "#nullable disable" backend/src; then
+            echo "::error::A file under backend/src contains #nullable disable."
+            exit 1
+          fi
+
       # The tests run in a time zone that is not UTC and that is on another calendar day
       # than UTC for half of the day. Code that reads the local time where it means UTC
       # passes on a runner in UTC and fails here.

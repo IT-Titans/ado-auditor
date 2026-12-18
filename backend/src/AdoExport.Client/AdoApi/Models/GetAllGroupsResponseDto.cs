@@ -1,7 +1,5 @@
 ﻿using System.Text.Json.Serialization;
 
-#nullable disable
-
 namespace AdoExport.Client.AdoApi.Models;
 
 public class GetAllGroupsResponseDto
@@ -10,8 +8,8 @@ public class GetAllGroupsResponseDto
     public int Count { get; set; }
 
     [JsonPropertyName("continuationToken")]
-    public string ContinuationToken { get; set; }
+    public string? ContinuationToken { get; set; }
 
     [JsonPropertyName("value")]
-    public GroupDto[] Value { get; set; }
+    public GroupDto[]? Value { get; set; }
 }
