@@ -15,10 +15,10 @@ namespace AdoExport.Api.Services.Mapping;
 /// </summary>
 /// <remarks>
 /// This is the one place that knows both the answers of Azure DevOps and the domain model of the audit. A member is
-/// required in the model when the code before the model existed already read or parsed it for every entry, so that
-/// an answer without it ended the audit with an exception. Every other member is optional, and a missing value is
-/// carried on as it is. The error that is returned names the kind of entry and the member and holds no value from
-/// the organization.
+/// required in the model when the code before the model existed could not do without it; which member is required
+/// for which reason is recorded in docs/adr/0004-domain-model-between-client-and-rules.md. Every other member is
+/// optional, and a missing value is carried on as it is. The error that is returned names the kind of entry and the
+/// member and holds no value from the organization.
 /// </remarks>
 public static class AuditDataMapper
 {
