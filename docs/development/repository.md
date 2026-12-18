@@ -27,10 +27,15 @@ commit message. A release is merged from `dev` into `main` with a merge commit, 
 
 Building the images and deploying them is done by Azure Pipelines
 ([`azure-pipelines.yml`](../../azure-pipelines.yml)), in the Azure DevOps organisation of
-IT Titans GmbH. The pipeline reads this repository and runs for every commit that reaches
-`dev` or `main` and touches `backend/` or `frontend/`. It does not run for pull requests,
-so nothing that has not been merged by a maintainer gets near the registry or Azure. Its
+IT Titans GmbH. The pipeline reads this repository and runs when a commit reaches `dev`
+or `main` and touches `backend/` or `frontend/`. It does not run for pull requests, so
+nothing that has not been merged by a maintainer gets near the registry or Azure. Its
 runs are visible to IT Titans staff only; the result shows up here as a commit status.
+
+Runs of one branch never overlap. Commits that arrive while a run is in progress wait
+for it to finish and are then built and deployed together, in a single run for the newest
+of them. A commit merged during a run therefore gets no run of its own, and its
+deployment starts only after the run before it has ended.
 
 ## Security fixes
 
