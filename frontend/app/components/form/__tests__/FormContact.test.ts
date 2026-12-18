@@ -49,4 +49,44 @@ describe("FormContact after hydration", () => {
     expect(JSON.parse(options.body)).toMatchObject({ message: "Hello", email: "a@b.de", acceptedDataPolicy: true, company: "" });
     await vi.waitFor(() => expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Success", color: "success" })));
   });
+
+  it("does not submit a valid message without the data policy", async () => {
+    const wrapper = await mountForm();
+    await wrapper.find("textarea").setValue("Hello");
+    const inputs = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await inputs[inputs.length - 1].setValue("a@b.de");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain("You have to accept the data policy to send a message.")
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not submit an email address with a wrong format", async () => {
+    const wrapper = await mountForm();
+    await wrapper.find("textarea").setValue("Hello");
+    const inputs = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await inputs[inputs.length - 1].setValue("not-an-address");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Please enter a valid email address"));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the error toast and no success toast when the request fails", async () => {
+    fetchMock.mockRejectedValue(new Error("HTTP 500"));
+    const wrapper = await mountForm();
+    await wrapper.find("textarea").setValue("Hello");
+    const inputs = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await inputs[inputs.length - 1].setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() =>
+      expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Error", color: "error" }))
+    );
+    expect(toastAddMock).toHaveBeenCalledTimes(1);
+  });
 });

@@ -33,17 +33,20 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text-summary", "text", "cobertura", "html"],
       reportsDirectory: "./coverage",
-      // Logic only: Vue single-file components are excluded on purpose,
-      // most of their body is template rendering rather than logic.
+      // Logic only: Vue single-file components are left out on purpose, most of their body
+      // is template rendering rather than logic. The logic of the components lives in
+      // app/utils and app/composables. The three forms are the exception, because their
+      // validation and their handling of the answer sit in the component itself; they are
+      // measured on their own, see the threshold below.
       include: [
         "app/composables/**/*.ts",
         "app/utils/**/*.ts",
         "app/middleware/**/*.ts",
         "app/lib/**/*.ts",
+        "app/components/form/*.vue",
         "server/**/*.ts",
       ],
       exclude: [
-        "**/*.vue",
         "**/*.d.ts",
         "**/__tests__/**",
         "**/*.test.ts",
@@ -54,6 +57,14 @@ export default defineConfig({
         statements: 90,
         functions: 90,
         branches: 90,
+        // The forms also count towards the global figures above. This entry checks the three
+        // of them on their own as well, so a weak form cannot hide behind the utilities.
+        "app/components/form/*.vue": {
+          lines: 90,
+          statements: 90,
+          functions: 90,
+          branches: 90,
+        },
       },
     },
   },

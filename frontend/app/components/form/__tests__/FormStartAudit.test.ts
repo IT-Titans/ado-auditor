@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
+import { getErrorMessage } from "~/utils/error-messages";
 import FormStartAudit from "../FormStartAudit.vue";
 import { mountInApp } from "./mount-in-app";
 
@@ -42,6 +43,26 @@ describe("FormStartAudit after hydration", () => {
     );
     expect(wrapper.text()).toContain("Organization Name is required.");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends no request when every field is valid but the data policy is not accepted", async () => {
+    fetchMock.mockResolvedValue({ data: { id: "abc" } });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    // The first checkbox is the data policy, the second the optional anonymous data
+    // collection. Ticking only the second one must not be enough either.
+    const [, anonymousLogging] = wrapper.findAll('button[role="checkbox"]');
+    await anonymousLogging?.trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain("You have to accept the data policy to make an audit.")
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(navigateToMock).not.toHaveBeenCalled();
   });
 
   it.each(["a/b", "a b", "-a", "a-", "contosä", "a".repeat(50)])(
@@ -179,6 +200,21 @@ describe("FormStartAudit after hydration", () => {
 
     await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps is limiting the requests"));
     expect(wrapper.text()).toContain(expected);
+  });
+
+  it("shows the message for a 500", async () => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 500, _data: {} } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain(getErrorMessage(500)));
   });
 
   it("keeps the generic message for a 503 without Retry-After", async () => {

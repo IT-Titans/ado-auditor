@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { navIcons } from "@/constants/navMeta";
-import { categoryLabels } from "~/constants/labels";
 
 const route = useRoute();
 
@@ -17,104 +16,35 @@ const props = defineProps<{
 
 const { isEnabled } = useFeatureFlags();
 
-const rings = computed(() => {
-  const criticalPercent =
-    props.criticalCount / (props.totalCount ? props.totalCount : 1);
-  const warningPercent =
-    props.warningCount / (props.totalCount ? props.totalCount : 1);
-  const okPercent = props.okCount / (props.totalCount ? props.totalCount : 1);
+const counts = computed(() => ({
+  critical: props.criticalCount,
+  warning: props.warningCount,
+  ok: props.okCount,
+}));
 
-  return [
-    {
-      percent: okPercent,
-      strokeClass: "stroke-lime-500",
-      trackClass: okPercent > 0 ? "stroke-lime-200" : undefined,
-    },
-    {
-      percent: warningPercent,
-      strokeClass: "stroke-amber-600",
-      trackClass: warningPercent > 0 ? "stroke-amber-200" : undefined,
-    },
-    {
-      percent: criticalPercent,
-      strokeClass: "stroke-red-600",
-      trackClass: criticalPercent > 0 ? "stroke-red-200" : undefined,
-    },
-  ] as Ring[];
-});
+const rings = computed(() => buildRings(counts.value, props.totalCount));
 
-const linkTitle = computed(() => categoryLabels.get(props.scope) + " Rules");
+const linkTitle = computed(() => cardLinkTitle(props.scope));
 
-const overViewLink = computed(() => {
-  if (props.headerLink) {
-    return props.headerLink;
-  }
-  return route.path + "/rules/" + props.scope;
-});
+const overViewLink = computed(() =>
+  cardOverviewLink(props.headerLink, route.path, props.scope)
+);
 
-const display = computed(() => {
-  if (props.criticalCount > 0) {
-    return {
-      text:
-        props.totalCount !== 0
-          ? props.criticalCount + "/" + props.totalCount
-          : 0,
-      class: "text-red-600",
-    };
-  }
-  if (props.warningCount > 0) {
-    return {
-      text:
-        props.totalCount !== 0
-          ? props.warningCount + "/" + props.totalCount
-          : 0,
-      class: "text-amber-600",
-    };
-  }
-  return {
-    text: props.totalCount !== 0 ? props.okCount + "/" + props.totalCount : 0,
-    class: props.totalCount !== 0 ? "text-lime-600" : "text-stone-600",
-  };
-});
+const display = computed(() => cardDisplay(counts.value, props.totalCount));
 
-const statusText = computed(() => {
-  if (props.criticalCount > 0) {
-    return "Critical issues detected";
-  }
-  if (props.warningCount > 0) {
-    return "Warning issues detected";
-  }
-
-  if (props.totalCount === 0) {
-    return "No Data";
-  }
-  return "All good";
-});
+const statusText = computed(() => cardStatusText(counts.value, props.totalCount));
 
 // TODO: If Project Rules and Groups Rules implemented remove this stuff.
 // Note: for demo usage ( e.g. on landing page ) we need to deactivate links, so keep this.
-const disabledLink = computed(() => {
-  if (
-    props.ruleLinksInactive !== false ||
-    props.scope === "projects" ||
-    props.scope === "groups"
-  ) {
-    return true;
-  }
-  return false;
-});
+const disabledLink = computed(() =>
+  cardLinksDisabled(props.scope, props.ruleLinksInactive)
+);
 
 const iconComponent = computed(() => navIcons[props.scope]);
 
-const showComingSoonBadge = computed(() => {
-  if (
-    (props.scope === "projects" && !isEnabled("projects")) ||
-    (props.scope === "groups" && !isEnabled("groups"))
-  ) {
-    return true;
-  }
-  return false;
-});
+const comingSoonBadgeShown = computed(() =>
+  showComingSoonBadge(props.scope, isEnabled)
+);
 </script>
 
 <template>
@@ -130,7 +60,7 @@ const showComingSoonBadge = computed(() => {
           <component :is="iconComponent" v-if="iconComponent" class="size-5" />
           {{ linkTitle }}
         </ULink>
-        <ComingSoonBadge v-show="showComingSoonBadge" status="Coming Soon" />
+        <ComingSoonBadge v-show="comingSoonBadgeShown" status="Coming Soon" />
       </div>
     </template>
     <div class="flex flex-col space-y-4">
@@ -152,13 +82,7 @@ const showComingSoonBadge = computed(() => {
           </p>
           <div class="flex gap-3 flex-col ml-2">
             <ULink
-              :to="
-                '/audit/' +
-                route.params.id +
-                '/rules/' +
-                scope +
-                '?severity=critical'
-              "
+              :to="ruleSeverityLink(route.params.id, scope, 'critical')"
               class="flex items-center gap-2"
               :disabled="disabledLink"
             >
@@ -170,13 +94,7 @@ const showComingSoonBadge = computed(() => {
               </p>
             </ULink>
             <ULink
-              :to="
-                '/audit/' +
-                route.params.id +
-                '/rules/' +
-                scope +
-                '?severity=warning'
-              "
+              :to="ruleSeverityLink(route.params.id, scope, 'warning')"
               class="flex items-center gap-2"
               :disabled="disabledLink"
             >
@@ -188,9 +106,7 @@ const showComingSoonBadge = computed(() => {
               </p>
             </ULink>
             <ULink
-              :to="
-                '/audit/' + route.params.id + '/rules/' + scope + '?severity=ok'
-              "
+              :to="ruleSeverityLink(route.params.id, scope, 'ok')"
               class="flex items-center gap-2"
               :disabled="disabledLink"
             >
