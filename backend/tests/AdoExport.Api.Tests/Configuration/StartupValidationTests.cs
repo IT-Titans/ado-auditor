@@ -63,8 +63,44 @@ public class StartupValidationTests
         yield return Case("RateLimiting:MailPermitLimit", "0", typeof(RateLimitingConfiguration));
         yield return Case("AdoApi:MaxDegreeOfParallelism", "0", typeof(AdoApiConfiguration));
 
+        yield return Case("Telemetry:Exporter", "7", typeof(TelemetryConfiguration));
+
         static TestCaseData Case(string key, string? value, Type type)
             => new TestCaseData(key, value, type).SetName($"{{m}}({key} = {value ?? "(missing)"})");
+    }
+
+    /// <summary>
+    /// A mail that is switched off needs no address, so a missing one is no error.
+    /// </summary>
+    [TestCase("AuditLogs")]
+    [TestCase("ErrorReports")]
+    public void ASwitchedOffMailNeedsNoAddresses(string section)
+    {
+        using var factory = new StartupFactory(new Dictionary<string, string?>
+        {
+            [$"{section}:Enabled"] = "false",
+            [$"{section}:Sender"] = null,
+            [$"{section}:Receiver"] = null,
+        });
+
+        FluentActions.Invoking(() => factory.Services).Should().NotThrow();
+    }
+
+    [TestCase("AuditLogs", typeof(AuditLogsMailConfiguration))]
+    [TestCase("ErrorReports", typeof(ErrorReportsMailConfiguration))]
+    public void AMailThatIsSwitchedOnStillNeedsItsAddresses(string section, Type optionsType)
+    {
+        using var factory = new StartupFactory(new Dictionary<string, string?>
+        {
+            [$"{section}:Enabled"] = "true",
+            [$"{section}:Receiver"] = null,
+        });
+
+        FluentActions
+            .Invoking(() => factory.Services)
+            .Should()
+            .Throw<OptionsValidationException>()
+            .Which.OptionsType.Should().Be(optionsType);
     }
 
     [Test]

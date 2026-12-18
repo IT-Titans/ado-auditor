@@ -9,12 +9,16 @@ public class ErrorReportsMailConfigurationValidator : AbstractValidator<ErrorRep
 {
     public ErrorReportsMailConfigurationValidator()
     {
-        RuleFor(x => x.Sender)
-            .NotEmpty()
-            .EmailAddress();
+        // A switched-off mail needs no address.
+        When(x => x.Enabled, () =>
+        {
+            RuleFor(x => x.Sender)
+                .NotEmpty()
+                .EmailAddress();
 
-        RuleFor(x => x.Receiver)
-            .NotEmpty()
-            .EmailAddress();
+            RuleFor(x => x.Receiver)
+                .NotEmpty()
+                .EmailAddress();
+        });
     }
 }

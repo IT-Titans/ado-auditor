@@ -2,7 +2,8 @@
 
 This page describes how ADO Auditor works at run time: which parts exist, what happens between
 submitting the audit form and downloading the report, and which data is held where and for how
-long. It describes the code of release 1.6.0. The decisions behind it are recorded under
+long. It describes the code of release 1.6.0 and the changes listed in
+[vNext](releases/vnext.md). The decisions behind it are recorded under
 [adr/](adr/README.md).
 
 ## Components
@@ -16,8 +17,9 @@ long. It describes the code of release 1.6.0. The decisions behind it are record
 | | `backend/src/AdoExport.Auditing` | The rules and the code that applies them. |
 | Azure DevOps | external | The source of the audited data, read with the token the user provides. |
 | Azure Communication Services | external | Sends the mails of the backend to mailboxes of the operator. |
+| OpenTelemetry collector or backend | external, optional | Receives the traces and metrics of the backend when `Telemetry:Exporter` names one. Nothing is sent by default, see [Telemetry](operations/telemetry.md). |
 
-There is no database, no cache server and no queue. The backend registers one cache
+There is no database and no cache server. The one queue is the in-memory queue for the mails of the operators, see [Mails](#mails). The backend registers one cache
 implementation, [`InMemoryCachingService`](../backend/src/AdoExport.Api/Services/Caching/InMemoryCachingService.cs),
 which wraps a `MemoryCache` inside the backend process
 ([`HostingExtensions.AddCaches`](../backend/src/AdoExport.Api/HostingExtensions.cs)).
@@ -73,9 +75,10 @@ from the setting `NUXT_API_URL` and the path of the incoming request
    request.
 9. **Caching.** `AuditService` stores the collected data and the audit compiled from it in
    the cache, both under the audit id.
-10. **Answer.** The backend starts a mail with metrics of the audit to the operator and does
-    not wait for it. It answers with the audit id, the Nuxt server passes it on, and the
-    browser navigates to `/audit/{id}`.
+10. **Answer.** The backend records the outcome and the duration of the audit as metrics and
+    on a span, and queues a mail with metrics of the audit to the operator unless
+    `AuditLogs:Enabled` is off. It does not wait for the mail. It answers with the audit id,
+    the Nuxt server passes it on, and the browser navigates to `/audit/{id}`.
 11. **Result pages.** The pages under `/audit/{id}` load their data from `GET /api/audit/{id}`
     and from the endpoints for users, tokens and rules, which take the audit id as the query
     parameter `auditId`. The backend answers them from the cache.
@@ -110,7 +113,7 @@ sequenceDiagram
     A->>A: remove userdata-{id}
     A->>A: apply the rules
     A->>A: cache create-audit-data-{id} and audit-{id}
-    A-)M: metrics mail, not awaited
+    A-)M: metrics mail, queued and sent in the background
     A-->>N: 200 with the audit id
     N-->>B: 200 with the audit id
     B->>N: GET /api/audit/{id}
@@ -138,8 +141,8 @@ sequenceDiagram
 | anything else | 500 |
 
 In each of these cases nothing is cached under the audit id, because the two cache writes of
-step 9 are the last thing `CreateAuditAsync` does. The metrics mail is sent all the same and
-names the reason.
+step 9 are the last thing `CreateAuditAsync` does. The metrics mail is queued all the same and
+names the reason, and the audit is counted under its outcome.
 
 ## The personal access token
 
@@ -213,7 +216,9 @@ the hosting platform in front of the containers keeps, in two log messages of th
 (`AuditRepository` when an audit is not found, `FeedbackController` when feedback arrives) and
 in the consent and metrics mails.
 The access log and the error lines of the Nuxt server write `{id}` in its place
-([Errors of the frontend](operations/frontend-errors.md)).
+([Errors of the frontend](operations/frontend-errors.md)). It is not recorded in traces or
+metrics either: the spans carry the route template and not the path or the query, see
+[Telemetry](operations/telemetry.md#what-is-never-recorded).
 
 ## What is stored where and for how long
 
@@ -232,6 +237,8 @@ and starts when the entry is written; reading an entry does not extend it.
 | Rate limit counters per client address | memory of the backend process | the window, ten minutes by default | the rate limiter |
 | Consent, metrics, feedback, contact and error mails | mailboxes of the operator | not determined by this repository | not determined by this repository |
 | Log lines | standard output of the two containers | not determined by this repository | not determined by this repository |
+| Traces and metrics | the exporter named by `Telemetry:Exporter`, none by default | not determined by this repository | not determined by this repository |
+| Mails waiting to be sent | in-memory queue of the backend process, at most 100 | until the worker has sent them, or the stop of the host gives them up | the send, a full queue, the end of the process |
 
 The collected data holds, for the audited organisation: the users with display name, mail
 address and principal name, their group memberships, the descriptors of the organisation
@@ -261,12 +268,14 @@ configuration. None of them contains the token or data read from the organisatio
 | Mail | Sent when | Content |
 | --- | --- | --- |
 | User consent | before an audit, and with a feedback or contact submission | the e-mail address the user entered, the time and the form it came from; for an audit and for feedback the audit id; for an audit whether anonymous logging was accepted |
-| Audit metrics | at the end of every audit that got past the consent mail, successful or not | the audit id; on success the times of request and creation and the duration of the reading; on failure the reason; the organisation name only if the user accepted anonymous logging |
-| Error report | on an unhandled exception | the trace id of the request, the message and the stack trace of the exception |
+| Audit metrics | at the end of every audit that got past the consent mail, successful or not, unless `AuditLogs:Enabled` is `false` | the audit id; on success the times of request and creation and the duration of the reading; on failure the reason; the organisation name only if the user accepted anonymous logging |
+| Error report | on an unhandled exception, unless `ErrorReports:Enabled` is `false` | the trace id of the request, the message and the stack trace of the exception |
 | Feedback | when the feedback form is sent | the audit id, name, e-mail address and text |
 | Contact inquiry | when the contact form is sent | name, e-mail address, phone number and message |
 
 The e-mail address from the audit form is used for the consent mail and nowhere else.
+
+The consent, feedback and contact mails are waited for: a request that cannot send its consent mail ends with HTTP 500 and no audit takes place. The audit metrics mail and the error report mail are not. They are put into [`MailQueue`](../backend/src/AdoExport.Api/Services/Notifications/MailQueue.cs), a bounded queue of 100 mails that one background worker empties in order. The request does not wait for it. When the queue is full, the new mail is dropped, logged and counted, and the request is answered as usual. A mail that fails to send is logged and counted, and the worker carries on. When the host stops, it first stops the web server and then the queue, which sends what it holds for as long as the host allows, 30 seconds by default, and logs how many mails it gave up. The queue is in memory only, see [Telemetry](operations/telemetry.md#the-mail-queue).
 
 ## Restarts and more than one instance
 
@@ -276,7 +285,8 @@ from the code:
 - **A restart ends every audit.** When the backend process stops, for a deployment or for any
   other reason, all cached audits are gone and an audit that is being created fails. The
   result pages then answer as for an expired audit. The user has to start a new audit, which
-  needs the token again.
+  needs the token again. Mails of the operators that are queued and not sent yet are sent first,
+  within the time the host allows, and are lost when the process ends by force.
 - **An audit exists in one instance only.** The cache and the rate limit counters are not
   shared between processes. With two backend instances a request for an audit id that reaches
   the other instance is answered with 410, and each instance counts its rate limits alone.
@@ -310,6 +320,8 @@ token and the rights of its owner.
 
 **Backend and the mailboxes.** Mails leave the system for mailboxes of the operator. Their
 content is listed above.
+
+**Backend and the telemetry backend.** With `Telemetry:Exporter` at `Otlp`, traces and metrics leave the system for an OpenTelemetry collector or backend that the operator names. What they hold is limited by `ActivityScrubber` and by the dimensions of the instruments: no token, no body, no mail address, no audit id, no organisation name except on the audit span with the consent of the user, and no name from the audited organisation, see [Telemetry](operations/telemetry.md#what-is-never-recorded). By default nothing leaves.
 
 **The operator.** Whoever runs the backend can see what its process holds: the token while
 the request runs, the collected data and the audit until they expire. A user of the hosted
