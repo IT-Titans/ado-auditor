@@ -9,8 +9,9 @@ as well.
 | 1 | [No user accounts](0001-no-user-accounts.md) | Accepted |
 | 2 | [Storage in process memory only](0002-storage-in-process-memory-only.md) | Accepted |
 | 3 | [Licence model](0003-licence-model.md) | Accepted |
+| 4 | [A domain model between the client and the rules](0004-domain-model-between-client-and-rules.md) | Accepted |
 
-The first three records were written on 2026-12-18 for decisions that are older than that.
+The first three records were written on 2026-12-18 for decisions that are older than that. Record 4 was written with the change it describes.
 Where the repository does not say why a decision was taken, the record says so and does not
 supply a reason after the fact.
 

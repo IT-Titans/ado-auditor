@@ -13,8 +13,8 @@ long. It describes the code of release 1.6.0 and the changes listed in
 | Browser | `frontend/app` | The Vue application: the audit form, the result pages, the export button. |
 | Nuxt server | `frontend/server` | Renders the pages and forwards every request under `/api/` to the backend. It keeps no audit data. |
 | Backend | `backend/src/AdoExport.Api` | The ASP.NET Core API. It starts audits, holds their data, answers the result pages and builds the PDF report. |
-| | `backend/src/AdoExport.Client` | The client for the Azure DevOps REST API. |
-| | `backend/src/AdoExport.Auditing` | The rules and the code that applies them. |
+| | `backend/src/AdoExport.Client` | The client for the Azure DevOps REST API. Its models mirror the answers and declare what an answer can omit. |
+| | `backend/src/AdoExport.Auditing` | The rules, the code that applies them and the domain model they work on (`Model`). It does not reference the client. |
 | Azure DevOps | external | The source of the audited data, read with the token the user provides. |
 | Azure Communication Services | external | Sends the mails of the backend to mailboxes of the operator. |
 | OpenTelemetry collector or backend | external, optional | Receives the traces and metrics of the backend when `Telemetry:Exporter` names one. Nothing is sent by default, see [Telemetry](operations/telemetry.md). |
@@ -68,26 +68,28 @@ from the setting `NUXT_API_URL` and the path of the incoming request
    One audit has at most four requests in flight at a time (`AdoApi:MaxDegreeOfParallelism`).
    A request that Azure DevOps answers with 429 is repeated by
    `ThrottlingRetryHandler` within the limits of the `AdoApi` settings.
+   An answer that lacks a member the audit cannot go on without ends the audit, see [When the audit fails](#when-the-audit-fails).
 7. **Dropping the credentials.** As soon as the reading has ended, with or without success,
    `AuditService` removes the credentials from the cache.
-8. **Rules.** [`Auditor`](../backend/src/AdoExport.Auditing/Auditor.cs) applies the rules for
+8. **Mapping.** [`AuditDataMapper`](../backend/src/AdoExport.Api/Services/Mapping/AuditDataMapper.cs), called by `AuditService` as soon as the client has returned, turns the answers into the [`OrganizationSnapshot`](../backend/src/AdoExport.Auditing/Model/OrganizationSnapshot.cs) of the domain model. It checks the required members, parses the validity of the tokens once and rejects an incomplete answer. No request is sent.
+9. **Rules.** [`Auditor`](../backend/src/AdoExport.Auditing/Auditor.cs) applies the rules for
    personal access tokens, SSH keys and users to the collected data. This step sends no
    request.
-9. **Caching.** `AuditService` stores the collected data and the audit compiled from it in
+10. **Caching.** `AuditService` stores the collected data and the audit compiled from it in
    the cache, both under the audit id.
-10. **Answer.** The backend records the outcome and the duration of the audit as metrics and
+11. **Answer.** The backend records the outcome and the duration of the audit as metrics and
     on a span, and queues a mail with metrics of the audit to the operator unless
     `AuditLogs:Enabled` is off. It does not wait for the mail. It answers with the audit id,
     the Nuxt server passes it on, and the browser navigates to `/audit/{id}`.
-11. **Result pages.** The pages under `/audit/{id}` load their data from `GET /api/audit/{id}`
+12. **Result pages.** The pages under `/audit/{id}` load their data from `GET /api/audit/{id}`
     and from the endpoints for users, tokens and rules, which take the audit id as the query
     parameter `auditId`. The backend answers them from the cache.
-12. **Report.** The export button calls `GET /api/reports?auditId={id}`.
+13. **Report.** The export button calls `GET /api/reports?auditId={id}`.
     [`PdfReportService`](../backend/src/AdoExport.Api/Reports/PdfReportService.cs) builds the
     PDF from the cached data with QuestPDF and returns it in the response. The file is not
     kept on the server.
 
-The whole audit, steps 3 to 10, happens inside the one `POST /api/audit` request. There is no
+The whole audit, steps 3 to 11, happens inside the one `POST /api/audit` request. There is no
 background job: the browser waits for the answer. When the request to the backend is
 cancelled, the backend stops sending requests to Azure DevOps.
 
@@ -138,10 +140,13 @@ sequenceDiagram
 | 401, or an HTML sign-in page instead of JSON | 401, "PAT is invalid" |
 | 429 after the retries are used up | 503 with a `Retry-After` header |
 | no answer before the HTTP client gives up | 504 |
+| an entry lacks a member the audit needs (for example `user.descriptor`), found by the client or by the mapping | 502, "Azure DevOps answered with incomplete data: 'user.descriptor' is missing or invalid" |
 | anything else | 500 |
 
+The message names the kind of entry and the member, never a value from the organisation. The audit is counted under the outcome `incomplete_answer`.
+
 In each of these cases nothing is cached under the audit id, because the two cache writes of
-step 9 are the last thing `CreateAuditAsync` does. The metrics mail is queued all the same and
+step 10 are the last thing `CreateAuditAsync` does. The metrics mail is queued all the same and
 names the reason, and the audit is counted under its outcome.
 
 ## The personal access token
@@ -231,7 +236,7 @@ and starts when the entry is written; reading an entry does not extend it.
 | --- | --- | --- | --- |
 | Token, plain | objects of the `POST /api/audit` request in the backend | the duration of that request | the end of the request |
 | Token, encrypted, with the organisation name | cache entry `userdata-{id}` | the reading from Azure DevOps | `AuditService` and `ScopedUserCredentialsBearer`; `CacheExpiry` as the upper bound |
-| Collected data ([`RawAuditData`](../backend/src/AdoExport.Client/AdoApi/RawAuditData.cs)) with the metadata of the audit | cache entry `create-audit-data-{id}` | `CacheExpiry` | expiry |
+| Collected data ([`OrganizationSnapshot`](../backend/src/AdoExport.Auditing/Model/OrganizationSnapshot.cs)) with the metadata of the audit | cache entry `create-audit-data-{id}` | `CacheExpiry` | expiry |
 | Audit: the rule results per token, SSH key and user | cache entry `audit-{id}` | `CacheExpiry` | expiry |
 | PDF report | built in memory for one request | that request | the end of the request |
 | Rate limit counters per client address | memory of the backend process | the window, ten minutes by default | the rate limiter |
@@ -240,11 +245,7 @@ and starts when the entry is written; reading an entry does not extend it.
 | Traces and metrics | the exporter named by `Telemetry:Exporter`, none by default | not determined by this repository | not determined by this repository |
 | Mails waiting to be sent | in-memory queue of the backend process, at most 100 | until the worker has sent them, or the stop of the host gives them up | the send, a full queue, the end of the process |
 
-The collected data holds, for the audited organisation: the users with display name, mail
-address and principal name, their group memberships, the descriptors of the organisation
-administrators, the entitlements of the users with their project entitlements, and the
-details of every personal access token and SSH key (name, scope, validity, target accounts,
-owner). It does not hold the tokens themselves: since 1.6.0 the fields that could carry token
+The collected data holds, for the audited organisation: the users with descriptor, display name, meta type and domain, the groups each user belongs to (descriptor-keyed, with the principal name), the descriptors of the organisation administrators, the access level of the users, and the details of every personal access token and SSH key (name, scope, validity, target accounts, owner). Mail addresses, project entitlements and the other members the rules and pages never read are dropped by the mapping and are not cached. It does not hold the tokens themselves: since 1.6.0 the fields that could carry token
 material are not read from the answers of Azure DevOps.
 
 The time the result pages show as "expires" is the creation time of the audit plus
