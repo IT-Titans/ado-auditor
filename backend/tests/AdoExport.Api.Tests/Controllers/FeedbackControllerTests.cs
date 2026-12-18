@@ -114,6 +114,40 @@ public class FeedbackControllerTests : ControllerTestBase
         (await response.Content.ReadAsStringAsync()).Should().Contain("Email address is not valid.");
     }
 
+    // [ApiController] rejects an invalid model with a 400 problem document before the
+    // action runs, so the action does not check the model state itself.
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase(null)]
+    public async Task SubmitFeedback_WithBlankText_IsRejectedByTheModelBeforeTheActionRuns(string? text)
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/feedback?auditId={Guid.NewGuid()}",
+            new { acceptedDataPolicy = true, feedback = text });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        var problem = await ReadJsonAsync(response);
+        problem.GetProperty("errors").GetProperty("Feedback").EnumerateArray()
+            .Select(error => error.GetString())
+            .Should().Contain("Feedback is required.");
+    }
+
+    [Test]
+    public async Task SubmitFeedback_WithoutABody_IsRejectedBeforeTheActionRuns()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsync(
+            $"/api/feedback?auditId={Guid.NewGuid()}",
+            new StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+    }
+
     [Test]
     public async Task SubmitFeedback_WhenConsentCannotBeStored_ReturnsServerErrorAndSendsNothing()
     {

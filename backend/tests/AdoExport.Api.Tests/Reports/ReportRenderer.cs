@@ -1,3 +1,4 @@
+using AdoExport.Api.Reports;
 using AdoExport.Api.Reports.Models;
 using AdoExport.Api.Reports.Templates;
 using AdoExport.Common.Services;
@@ -14,7 +15,7 @@ internal static class ReportRenderer
 
     static ReportRenderer()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        ReportLicense.AcceptCommunityLicense();
     }
 
     public static IDateTimeService FixedClock()

@@ -4,11 +4,13 @@
 
 Open the [AdoExport.Api](../../backend/AdoExport.Api.sln) solution.
 
-The application checks its settings when it starts and stops if one is missing. `appsettings.json` leaves the connection string of Azure Communication Services and the five mail receivers empty, so they have to come from somewhere else: environment variables with the names from `.env.sample`, or a file `appsettings.Development.json` next to `appsettings.json`, which Git ignores.
+The application checks every setting it binds when it starts. A missing or invalid value stops the start with an `OptionsValidationException` that names the settings class; the cases are in `StartupValidationTests`. `appsettings.json` leaves the connection string of Azure Communication Services and the five mail receivers empty, so they have to come from somewhere else: environment variables with the names from `.env.sample`, or a file `appsettings.Development.json` next to `appsettings.json`, which Git ignores.
 
 Run the application in `Debug` or `Release` mode.
 
 The browser opens automatically pointing to the Scalar api definition.
+
+The application answers on plain HTTP and never redirects to HTTPS. In the container, TLS ends at the hosting platform in front of it. The `https` launch profile therefore serves both of its addresses as they are.
 
 ## Checks
 

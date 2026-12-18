@@ -83,11 +83,6 @@ public class UsersController : ControllerBase
         [FromQuery] Guid auditId,
         [FromServices] ScopedAuditKeyBearer auditKeyBearer)
     {
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return BadRequest("User-Id is required");
-        }
-
         if (auditId == Guid.Empty)
         {
             return BadRequest("Audit-Id is required");

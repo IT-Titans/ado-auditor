@@ -14,3 +14,4 @@
 - In the feedback form, a name or an email address that was typed and then deleted again counts as not given. Before, the empty email field blocked the form with "Please enter a valid email address"
 - The audit form now says so when the service does not answer, with "The service did not answer. Please check your connection and start the audit again." Before, it showed no message
 - On the page of a user, the icon at "Other Resources of User" now shows the worst severity of the tokens, groups and projects. Before, the first of them with any finding decided, so an "ok" for tokens hid a "critical" for groups
+- The backend no longer writes the warning `Failed to determine the https port for redirect` to its log on the first request. It came from a redirect to HTTPS that never took effect in the containers, which listen on plain HTTP behind the TLS of the hosting platform. The redirect is removed; requests are answered as before

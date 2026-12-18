@@ -7,7 +7,6 @@ using AdoExport.Common.Errors;
 using FluentResults;
 
 using QuestPDF.Fluent;
-using QuestPDF.Infrastructure;
 
 namespace AdoExport.Api.Reports;
 
@@ -31,8 +30,6 @@ public class PdfReportService : IPdfReportService
         _auditKeyBearer = auditKeyBearer;
         _auditReportDataSource = auditReportDataSource;
         _createReportDocument = createReportDocument;
-
-        QuestPDF.Settings.License = LicenseType.Community;
     }
 
     /// <inheritdoc />

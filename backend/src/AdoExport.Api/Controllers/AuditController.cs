@@ -71,21 +71,6 @@ public class AuditController : ControllerBase
             return BadRequest("Consent for privacy policy is required");
         }
 
-        if (string.IsNullOrWhiteSpace(model.Organization))
-        {
-            return BadRequest("Organization is required");
-        }
-
-        if (string.IsNullOrWhiteSpace(model.Pat))
-        {
-            return BadRequest("PAT is required");
-        }
-
-        if (string.IsNullOrWhiteSpace(model.Email))
-        {
-            return BadRequest("Email is required");
-        }
-
         var auditId = Guid.NewGuid();
 
         var storeUserConsentResult = await userConsentService

@@ -14,8 +14,6 @@ namespace AdoExport.Api.Services;
 
 public class AuditService : IAuditService
 {
-    private readonly ILogger<AuditService> _logger;
-
     private readonly IAuditCache _auditCache;
 
     private readonly IAuditor _auditor;
@@ -33,7 +31,6 @@ public class AuditService : IAuditService
     private readonly IOptions<CacheConfiguration> _cacheOptions;
 
     public AuditService(
-        ILogger<AuditService> logger,
         IAuditCache auditCache,
         IAuditor auditor,
         IRetrieveAuditDataService retrieveAuditDataService,
@@ -43,7 +40,6 @@ public class AuditService : IAuditService
         IDateTimeService dateTimeService,
         IOptions<CacheConfiguration> cacheOptions)
     {
-        Guard.IsNotNull(logger);
         Guard.IsNotNull(auditCache);
         Guard.IsNotNull(auditor);
         Guard.IsNotNull(retrieveAuditDataService);
@@ -53,7 +49,6 @@ public class AuditService : IAuditService
         Guard.IsNotNull(dateTimeService);
         Guard.IsNotNull(cacheOptions);
 
-        _logger = logger;
         _auditCache = auditCache;
         _auditor = auditor;
         _retrieveAuditDataService = retrieveAuditDataService;

@@ -46,7 +46,11 @@ public class Program
 
         app.UseMiddleware<ExceptionMiddleware>();
 
-        app.UseHttpsRedirection();
+        // No UseHttpsRedirection here. The containers listen on plain HTTP only and TLS ends
+        // at the hosting platform in front of them, so no HTTPS port is ever configured. The
+        // middleware therefore did nothing but log "Failed to determine the https port for
+        // redirect" on the first request and pass it on. Should the application ever end TLS
+        // itself, add it back together with the port it is meant to redirect to.
 
         // UseAuthorization() used to stand here. Nothing registered an authentication or
         // authorization service and no endpoint carried [Authorize], so the call did

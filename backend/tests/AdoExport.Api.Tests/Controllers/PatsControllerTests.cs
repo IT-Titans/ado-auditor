@@ -1,10 +1,6 @@
 using System.Net;
 
-using AdoExport.Api.Controllers;
-using AdoExport.Api.Repositories;
 using AdoExport.Api.Tests.Controllers.Support;
-
-using Microsoft.AspNetCore.Mvc;
 
 namespace AdoExport.Api.Tests.Controllers;
 
@@ -127,8 +123,10 @@ public class PatsControllerTests : ControllerTestBase
         response.StatusCode.Should().Be(HttpStatusCode.Gone);
     }
 
+    // Model binding rejects a blank route value before the action runs, which is why the
+    // action has no blank check of its own: the answer is a problem document, not a sentence.
     [Test]
-    public async Task GetPatById_WithBlankPatId_ReturnsBadRequest()
+    public async Task GetPatById_WithBlankPatId_IsRejectedByModelBinding()
     {
         var auditId = await Factory.SeedAuditAsync();
         using var client = Factory.CreateUniqueClient();
@@ -136,21 +134,7 @@ public class PatsControllerTests : ControllerTestBase
         var response = await client.GetAsync($"/api/pats/%20?auditId={auditId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    // Model binding rejects a blank route value before the action runs, so this guard is
-    // only reachable by calling the action directly.
-    [Test]
-    public async Task GetPatById_WhenCalledDirectlyWithBlankPatId_ReturnsBadRequest()
-    {
-        var controller = new PatsController(
-            Mock.Of<IUserRepository>(),
-            Mock.Of<IAuditRepository>(),
-            Mock.Of<IRulesRepository>(),
-            Mock.Of<IPatsFacade>());
-
-        var result = await controller.GetPatDetailsByPatId(" ", Guid.NewGuid(), null!);
-
-        result.Should().BeOfType<BadRequestObjectResult>().Which.Value.Should().Be("Pat-Id is required");
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (await ReadJsonAsync(response)).GetProperty("errors").GetProperty("patId").GetArrayLength().Should().BeGreaterThan(0);
     }
 }

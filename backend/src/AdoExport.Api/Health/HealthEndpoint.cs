@@ -14,8 +14,8 @@ public static class HealthEndpoint
     /// <para>
     /// <c>ShortCircuit</c> runs the endpoint straight after routing and skips every
     /// middleware behind it. That is what keeps it out of the global rate limiter, which
-    /// <c>DisableRateLimiting</c> would not do, and out of the redirect to HTTPS, which a
-    /// probe calling the container over plain HTTP must not get.
+    /// <c>DisableRateLimiting</c> would not do. It also keeps the probe clear of any middleware
+    /// added later that turns away plain HTTP, which is how the platform calls the container.
     /// </para>
     /// </remarks>
     public static IEndpointConventionBuilder MapHealthEndpoint(this IEndpointRouteBuilder endpoints)

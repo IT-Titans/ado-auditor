@@ -1,22 +1,14 @@
-﻿using AdoExport.Api.Configuration;
-
-using Microsoft.Extensions.Options;
-
-namespace AdoExport.Api.Services.Caching;
+﻿namespace AdoExport.Api.Services.Caching;
 
 public class UserDataCache : IUserDataCache
 {
     private readonly ICachingService _cachingService;
 
-    private readonly IOptions<CacheConfiguration> _cacheOptions;
-
-    public UserDataCache(ICachingService cachingService, IOptions<CacheConfiguration> cacheOptions)
+    public UserDataCache(ICachingService cachingService)
     {
         Guard.IsNotNull(cachingService);
-        Guard.IsNotNull(cacheOptions);
 
         _cachingService = cachingService;
-        _cacheOptions = cacheOptions;
     }
 
     /// <inheritdoc />
@@ -25,7 +17,7 @@ public class UserDataCache : IUserDataCache
         Guard.IsNotNullOrWhiteSpace(key);
         Guard.IsNotNull(data);
 
-        return _cachingService.SetAsync(FormatKey(key), data, _cacheOptions.Value.CacheExpiry);
+        return _cachingService.SetAsync(FormatKey(key), data);
     }
 
     /// <inheritdoc />
