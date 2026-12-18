@@ -10,7 +10,7 @@ public class StartAuditModel
     /// This identifies the organization to audit.
     /// </summary>
     [Required(ErrorMessage = "Organization name is required.")]
-    [MaxLength(300, ErrorMessage = "Organization name cannot exceed 300 characters.")]
+    [OrganizationName]
     [JsonPropertyName("organization")]
     public required string Organization { get; init; }
 

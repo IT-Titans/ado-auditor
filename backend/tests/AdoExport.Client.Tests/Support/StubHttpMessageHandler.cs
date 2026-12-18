@@ -27,6 +27,7 @@ internal sealed class StubHttpMessageHandler(Func<RecordedRequest, HttpResponseM
         var recorded = new RecordedRequest(
             request.Method,
             request.RequestUri!.ToString(),
+            request.RequestUri.AbsoluteUri,
             request.Headers.Authorization?.Scheme,
             request.Headers.Authorization?.Parameter,
             request.Headers.Accept.Select(a => a.MediaType).ToArray(),
@@ -42,6 +43,7 @@ internal sealed class StubHttpMessageHandler(Func<RecordedRequest, HttpResponseM
 internal sealed record RecordedRequest(
     HttpMethod Method,
     string Url,
+    string AbsoluteUri,
     string? AuthScheme,
     string? AuthParameter,
     string?[] Accept,

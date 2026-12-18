@@ -47,8 +47,6 @@ public sealed class AdoApiClient : IAdoApiClient
 
     private readonly IClientConfigProvider _clientConfigProvider;
 
-    private readonly Lock _getSessionTokenDetailsForPersonalAccessTokenLock = new Lock();
-
     public AdoApiClient(
         ILogger<AdoApiClient> logger,
         IHttpClientFactory clientFactory,
@@ -74,7 +72,7 @@ public sealed class AdoApiClient : IAdoApiClient
 
         var responseContent = await RequestAsync(
             QueryHelpers.BuildUrlWithQueryString(
-                $"https://vsaex.dev.azure.com/{clientConfig.OrganizationName}/_apis/userentitlements/{userEntitlementId}",
+                $"https://vsaex.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/userentitlements/{UrlSegment.Escape(userEntitlementId)}",
                 new Dictionary<string, string?>
                 {
                     { "api-version", ApiVersion},
@@ -118,7 +116,7 @@ public sealed class AdoApiClient : IAdoApiClient
 
             var responseContent = await RequestAsync(
                      QueryHelpers.BuildUrlWithQueryString(
-                         $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/graph/users",
+                         $"https://vssps.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/graph/users",
                          new Dictionary<string, string?>
                          {
                              { "continuationToken", continuationToken },
@@ -163,7 +161,7 @@ public sealed class AdoApiClient : IAdoApiClient
 
             var responseContent = await RequestAsync(
                     QueryHelpers.BuildUrlWithQueryString(
-                        $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/tokenadmin/personalaccesstokens/{subjectDescriptor}",
+                        $"https://vssps.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/tokenadmin/personalaccesstokens/{UrlSegment.Escape(subjectDescriptor)}",
                         queryParams))
                 .ConfigureAwait(false);
 
@@ -187,18 +185,13 @@ public sealed class AdoApiClient : IAdoApiClient
                 var sessionTokenDetailsResponse = await GetSessionTokenDetailsForPersonalAccessTokenAsync(user.Descriptor, isPublic, token)
                     .ConfigureAwait(false);
 
-                // todo: handle continuation
-
-                lock (_getSessionTokenDetailsForPersonalAccessTokenLock)
+                foreach (var sessionTokenDetail in sessionTokenDetailsResponse)
                 {
-                    foreach (var sessionTokenDetail in sessionTokenDetailsResponse)
+                    sessionTokenDetails.Enqueue(new SessionTokenWithUser()
                     {
-                        sessionTokenDetails.Enqueue(new SessionTokenWithUser()
-                        {
-                            User = user,
-                            SessionToken = sessionTokenDetail,
-                        });
-                    }
+                        User = user,
+                        SessionToken = sessionTokenDetail,
+                    });
                 }
             })
             .ConfigureAwait(false);
@@ -230,7 +223,7 @@ public sealed class AdoApiClient : IAdoApiClient
             // In this version of the API the list is paged by offset: "top" and "skip".
             var responseContent = await RequestAsync(
                 QueryHelpers.BuildUrlWithQueryString(
-                    $"https://vsaex.dev.azure.com/{clientConfig.OrganizationName}/_apis/userentitlements",
+                    $"https://vsaex.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/userentitlements",
                     new Dictionary<string, string?>
                     {
                         { "top", UserEntitlementsPageSize.ToString(CultureInfo.InvariantCulture) },
@@ -276,7 +269,7 @@ public sealed class AdoApiClient : IAdoApiClient
 
             var responseContent = await RequestAsync(
                     QueryHelpers.BuildUrlWithQueryString(
-                        $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/graph/groups",
+                        $"https://vssps.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/graph/groups",
                         new Dictionary<string, string?>
                         {
                             { "continuationToken", continuationToken },
@@ -305,7 +298,7 @@ public sealed class AdoApiClient : IAdoApiClient
 
         var responseContent = await RequestAsync(
             QueryHelpers.BuildUrlWithQueryString(
-                $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/graph/memberships/{subjectDescriptor}",
+                $"https://vssps.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/graph/memberships/{UrlSegment.Escape(subjectDescriptor)}",
                 new Dictionary<string, string?>
                 {
                     { "api-version", ApiVersion},
@@ -405,7 +398,7 @@ public sealed class AdoApiClient : IAdoApiClient
 
         var responseContent = await RequestAsync(
                 QueryHelpers.BuildUrlWithQueryString(
-                    $"https://vssps.dev.azure.com/{clientConfig.OrganizationName}/_apis/graph/memberships/{containerDescriptor}",
+                    $"https://vssps.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/graph/memberships/{UrlSegment.Escape(containerDescriptor)}",
                     new Dictionary<string, string?>
                     {
                         { "direction", "down" },
