@@ -1,4 +1,5 @@
 using AdoExport.Api.Configuration;
+using AdoExport.Api.Health;
 using AdoExport.Api.Middlewares;
 using AdoExport.Api.RateLimiting;
 
@@ -54,6 +55,8 @@ public class Program
         app.UseConfiguredRateLimiting();
 
         app.MapControllers();
+
+        app.MapHealthEndpoint();
 
         app.Run();
     }

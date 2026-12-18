@@ -43,6 +43,14 @@ COPY --from=build --chown=node:node /app/.output/ ./
 ENV PORT=80
 ENV HOST=0.0.0.0
 
+# The commit the image is built from, reported by GET /api/version. Nuxt reads
+# NUXT_SOURCE_COMMIT into the runtime configuration key sourceCommit when the server
+# starts. It is declared in this stage, so a new commit does not invalidate the cached
+# install and build layers. A local build leaves it empty, and the route then reports no
+# commit.
+ARG ADOAUDITOR_SOURCE_COMMIT=""
+ENV NUXT_SOURCE_COMMIT=$ADOAUDITOR_SOURCE_COMMIT
+
 EXPOSE 80
 
 # node is the unprivileged user (uid 1000) that the base image brings along. Without this

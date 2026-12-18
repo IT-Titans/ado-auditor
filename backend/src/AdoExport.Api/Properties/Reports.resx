@@ -151,6 +151,9 @@
   <data name="Header_AuditForOrganization" xml:space="preserve">
     <value>Audit for</value>
   </data>
+  <data name="Footer_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
   <data name="Header_AuditedAt" xml:space="preserve">
     <value>Audited at</value>
   </data>

@@ -3,6 +3,8 @@
     image: adoexport.api:latest
     build:
       context: ./backend
+      args:
+        - ADOAUDITOR_SOURCE_COMMIT=${ADOAUDITOR_SOURCE_COMMIT:-}
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - AZURECOMMUNICATIONSERVICE__CONNECTIONSTRING=${AZURECOMMUNICATIONSERVICE__CONNECTIONSTRING:?error}
@@ -36,6 +38,8 @@
     image: adoexport.app:latest
     build:
       context: ./frontend
+      args:
+        - ADOAUDITOR_SOURCE_COMMIT=${ADOAUDITOR_SOURCE_COMMIT:-}
     environment:
       - NUXT_API_URL=${NUXT_API_URL:?error}
       - NUXT_PROXY_KEY=${NUXT_PROXY_KEY:-}

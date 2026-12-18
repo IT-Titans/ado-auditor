@@ -37,6 +37,28 @@ for it to finish and are then built and deployed together, in a single run for t
 of them. A commit merged during a run therefore gets no run of its own, and its
 deployment starts only after the run before it has ended.
 
+## Health and version
+
+Both containers answer four routes that need no login. The backend and the frontend each
+have a `/healthz`; `/api/version` on the frontend adds what the backend says about itself.
+
+| Route | Answers |
+|---|---|
+| Backend `GET /healthz` | `200` with `{"status":"healthy"}`. It touches neither the cache, nor mail, nor Azure DevOps, and it is not counted by the rate limiter. Use it as the health check of the hosting platform |
+| Backend `GET /api/version` | `{"version":"1.6.0","commit":"<sha>"}`. `version` is the one set in `backend/Directory.Build.props`. `commit` is `null` when the image was built without one |
+| Frontend `GET /healthz` | `200` with `{"status":"healthy"}`. It does not call the backend and is not redirected to the canonical host |
+| Frontend `GET /api/version` | `{"frontend":{"commit":"<sha>"},"backend":{"version":"1.6.0","commit":"<sha>"}}`. When the backend does not answer, the status is still `200` and `backend` is `null` |
+
+None of them is cached by intermediaries. The audit report shows the version of the
+backend in its footer.
+
+The commit comes into an image as the build argument `ADOAUDITOR_SOURCE_COMMIT`. Azure
+Pipelines passes `$(Build.SourceVersion)` for both images and the `Images` job of the
+CI passes `github.sha`. `docker-compose.yaml` takes it from the environment or from
+`.env`, and a build without it, such as `docker compose up --build` or `dotnet run`,
+reports `null`. A value that is not a hexadecimal commit hash is reported as `null`
+as well.
+
 ## Security fixes
 
 A fix for a vulnerability must not be readable before it is deployed. It is prepared in

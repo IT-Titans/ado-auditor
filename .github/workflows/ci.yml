@@ -141,6 +141,9 @@ jobs:
     name: Images
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The commit the images are told they are built from, which /api/version reports.
+      SOURCE_COMMIT: ${{ github.sha }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,10 +153,10 @@ jobs:
       # "ci" names no appsettings.branch.<branch>.json, so the image runs with the
       # defaults, like one built for a pull request did in Azure Pipelines.
       - name: Build the backend image
-        run: docker build --build-arg ADOAUDITOR_BUILD_BRANCH=ci --tag ado-auditor-backend:ci --file backend/Dockerfile backend
+        run: docker build --build-arg ADOAUDITOR_BUILD_BRANCH=ci --build-arg ADOAUDITOR_SOURCE_COMMIT="$SOURCE_COMMIT" --tag ado-auditor-backend:ci --file backend/Dockerfile backend
 
       - name: Build the frontend image
-        run: docker build --tag ado-auditor-frontend:ci --file frontend/Dockerfile frontend
+        run: docker build --build-arg ADOAUDITOR_SOURCE_COMMIT="$SOURCE_COMMIT" --tag ado-auditor-frontend:ci --file frontend/Dockerfile frontend
 
       # The check asks the images themselves, so it also fails when a later change to a
       # Dockerfile drops the USER instruction or a new base image runs as root.
@@ -168,13 +171,43 @@ jobs:
             fi
           done
 
+      # The backend validates its settings on start, so it needs a value for each mail
+      # setting. They only have to be present and well-formed: nothing here sends a mail
+      # or calls Azure, and none of them is a secret. The check asks for /healthz, which
+      # has to answer 200 without any of those services, and for the commit.
+      - name: Check that the backend answers and reports the commit
+        run: |
+          docker network create ado-auditor-ci
+          docker run --detach --name backend --network ado-auditor-ci --publish 8082:8080 \
+            --env AZURECOMMUNICATIONSERVICE__CONNECTIONSTRING='endpoint=https://example.communication.azure.com/;accesskey=dGVzdA==' \
+            --env FEEDBACK__RECEIVER=ci@example.com \
+            --env CONTACT__RECEIVER=ci@example.com \
+            --env USERCONSENT__RECEIVER=ci@example.com \
+            --env AUDITLOGS__RECEIVER=ci@example.com \
+            --env ERRORREPORTS__RECEIVER=ci@example.com \
+            --env CACHES__CACHEEXPIRY=00:30:00 \
+            ado-auditor-backend:ci
+          status=000
+          for attempt in $(seq 1 30); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8082/healthz || true)"
+            if [ "$status" = "200" ]; then break; fi
+            sleep 1
+          done
+          docker logs backend
+          echo "/healthz answered $status"
+          [ "$status" = "200" ]
+          version="$(curl --silent --fail http://127.0.0.1:8082/api/version)"
+          echo "/api/version answered $version"
+          [ "$(jq --raw-output .commit <<< "$version")" = "$SOURCE_COMMIT" ]
+
       # The frontend has to bind to port 80 and read its files as the unprivileged user.
-      # Starting it and asking for the start page shows both. The backend address points
-      # nowhere; the start page does not need it.
+      # Starting it and asking for the start page shows both. It is started next to the
+      # backend, so that /api/version also shows the two images reporting the same commit
+      # through the proxy route.
       - name: Check that the frontend answers as the unprivileged user
         run: |
-          docker run --detach --name frontend --publish 8080:80 \
-            --env NUXT_API_URL=http://127.0.0.1:9 \
+          docker run --detach --name frontend --network ado-auditor-ci --publish 8080:80 \
+            --env NUXT_API_URL=http://backend:8080 \
             --env NUXT_PUBLIC_AUDIT_EXPIRE_TIME=30 \
             ado-auditor-frontend:ci
           status=000
@@ -186,3 +219,10 @@ jobs:
           docker logs frontend
           echo "The start page answered $status"
           [ "$status" = "200" ]
+          health="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/healthz)"
+          echo "/healthz answered $health"
+          [ "$health" = "200" ]
+          version="$(curl --silent --fail http://127.0.0.1:8080/api/version)"
+          echo "/api/version answered $version"
+          [ "$(jq --raw-output .frontend.commit <<< "$version")" = "$SOURCE_COMMIT" ]
+          [ "$(jq --raw-output .backend.commit <<< "$version")" = "$SOURCE_COMMIT" ]

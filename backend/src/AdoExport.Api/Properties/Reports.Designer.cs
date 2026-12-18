@@ -142,6 +142,15 @@ namespace AdoExport.Api.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Version.
+        /// </summary>
+        internal static string Footer_Version {
+            get {
+                return ResourceManager.GetString("Footer_Version", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Audited at.
         /// </summary>
         internal static string Header_AuditedAt {

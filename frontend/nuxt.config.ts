@@ -53,6 +53,9 @@ export default defineNuxtConfig({
   runtimeConfig: {
     apiUrl: "",
     proxyKey: "",
+    // The commit the image was built from. NUXT_SOURCE_COMMIT sets it, which the Dockerfile
+    // does from the build argument ADOAUDITOR_SOURCE_COMMIT.
+    sourceCommit: "",
     shouldRedirect: false,
     redirectToUrl: '',
     public: {
