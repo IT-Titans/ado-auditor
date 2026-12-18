@@ -5,9 +5,12 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Formatters;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Client.AdoApi;
 using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
+
+using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Repositories;
 
@@ -23,24 +26,29 @@ public class UsersFacade : IUsersFacade
 
     private readonly ScopedAuditKeyBearer _auditKeyBearer;
 
+    private readonly int _maxDegreeOfParallelism;
+
     public UsersFacade(
         ILogger<UsersFacade> logger,
         IAuditRepository auditRepository,
         IUserRepository userRepository,
         IRulesRepository rulesRepository,
-        ScopedAuditKeyBearer auditKeyBearer)
+        ScopedAuditKeyBearer auditKeyBearer,
+        IOptions<AdoApiConfiguration> adoApiOptions)
     {
         Guard.IsNotNull(logger);
         Guard.IsNotNull(auditRepository);
         Guard.IsNotNull(userRepository);
         Guard.IsNotNull(rulesRepository);
         Guard.IsNotNull(auditKeyBearer);
+        Guard.IsNotNull(adoApiOptions);
 
         _logger = logger;
         _auditRepository = auditRepository;
         _userRepository = userRepository;
         _rulesRepository = rulesRepository;
         _auditKeyBearer = auditKeyBearer;
+        _maxDegreeOfParallelism = adoApiOptions.Value.MaxDegreeOfParallelism;
     }
 
     /// <inheritdoc />
@@ -102,7 +110,7 @@ public class UsersFacade : IUsersFacade
         var userDtos = await _userRepository.GetAllUsersAsync().ConfigureAwait(false);
 
         var usersById = new ConcurrentDictionary<string, GetUserById>();
-        await Parallel.ForEachAsync(userDtos, async (userDto, cancellationToken) =>
+        await Parallel.ForEachAsync(userDtos, new ParallelOptions { MaxDegreeOfParallelism = _maxDegreeOfParallelism }, async (userDto, cancellationToken) =>
         {
             var userByIdResult = await GetUserByIdAsync(userDto.Descriptor).ConfigureAwait(false);
             if (userByIdResult.IsFailed)

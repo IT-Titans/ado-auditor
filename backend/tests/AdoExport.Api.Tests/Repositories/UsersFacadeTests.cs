@@ -5,10 +5,13 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Client.AdoApi;
 using AdoExport.Auditing.Rules;
 using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
+
+using Microsoft.Extensions.Options;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,7 +34,7 @@ public class UsersFacadeTests
 
     private readonly ScopedAuditKeyBearer _bearer = new();
 
-    private UsersFacade CreateSut(ILogger<UsersFacade>? logger = null)
+    private UsersFacade CreateSut(ILogger<UsersFacade>? logger = null, AdoApiConfiguration? configuration = null)
     {
         _rulesRepository
             .Setup(rules => rules.GetRuleDtosForAsync(It.IsAny<ImmutableArray<RuleResult>>()))
@@ -42,7 +45,8 @@ public class UsersFacadeTests
             _auditRepository.Object,
             _userRepository.Object,
             _rulesRepository.Object,
-            _bearer);
+            _bearer,
+            Options.Create(configuration ?? new AdoApiConfiguration()));
     }
 
     private Task<T> Run<T>(Func<Task<T>> action) => InScopeAsync(_bearer, action);
@@ -486,16 +490,48 @@ public class UsersFacadeTests
     public void RejectsMissingCollaborators()
     {
         var logger = NullLogger<UsersFacade>.Instance;
+        var options = Options.Create(new AdoApiConfiguration());
 
-        FluentActions.Invoking(() => new UsersFacade(null!, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, _bearer))
+        FluentActions.Invoking(() => new UsersFacade(null!, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new UsersFacade(logger, null!, _userRepository.Object, _rulesRepository.Object, _bearer))
+        FluentActions.Invoking(() => new UsersFacade(logger, null!, _userRepository.Object, _rulesRepository.Object, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, null!, _rulesRepository.Object, _bearer))
+        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, null!, _rulesRepository.Object, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, _userRepository.Object, null!, _bearer))
+        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, _userRepository.Object, null!, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, null!))
+        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, null!, options))
             .Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => new UsersFacade(logger, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, _bearer, null!))
+            .Should().Throw<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task GetAllUsersById_ResolvesNoMoreUsersAtOnceThanConfigured()
+    {
+        const int limit = 3;
+        var probe = new ConcurrencyProbe(saturation: limit);
+        var users = Enumerable.Range(0, 12).Select(i => User($"aad.u{i}", $"User {i}")).ToArray();
+        GivenAudit(Audit());
+        GivenUsers(users);
+        foreach (var user in users)
+        {
+            GivenAccessLevel(user, "active");
+            _userRepository
+                .Setup(repository => repository.GetUserByDescriptorAsync(user.Descriptor))
+                .Returns(async () =>
+                {
+                    await probe.EnterAsync();
+                    return (UserDto?)user;
+                });
+        }
+
+        var sut = CreateSut(configuration: new AdoApiConfiguration { MaxDegreeOfParallelism = limit });
+
+        var result = await Run(sut.GetAllUsersByIdAsync);
+
+        result.Value.Should().HaveCount(users.Length);
+        probe.Saturated.Should().BeTrue("the configured number of lookups should really run side by side");
+        probe.Peak.Should().Be(limit);
     }
 }

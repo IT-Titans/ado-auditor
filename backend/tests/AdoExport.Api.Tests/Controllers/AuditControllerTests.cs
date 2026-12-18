@@ -240,6 +240,29 @@ public class AuditControllerTests : ControllerTestBase
     }
 
     [Test]
+    public async Task StartAudit_WhenAzureDevOpsKeepsThrottling_ReturnsServiceUnavailableWithTheWaitRoundedUp()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationThrottled));
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(42));
+        (await response.Content.ReadAsStringAsync()).Should().Contain("try again later");
+    }
+
+    [Test]
+    public async Task StartAudit_WhenAzureDevOpsThrottlesWithoutSayingForHowLong_OffersAMinute()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationThrottledWithoutHint));
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(1));
+    }
+
+    [Test]
     public async Task StartAudit_WhenAuditFailsUnexpectedly_ReturnsServerError()
     {
         using var client = Factory.CreateUniqueClient();

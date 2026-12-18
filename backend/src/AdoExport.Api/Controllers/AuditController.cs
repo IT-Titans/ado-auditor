@@ -24,6 +24,11 @@ namespace AdoExport.Api.Controllers;
 [Route("api/[controller]")]
 public class AuditController : ControllerBase
 {
+    /// <summary>
+    /// The wait offered to a caller when Azure DevOps throttled the audit without saying for how long.
+    /// </summary>
+    private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromMinutes(1);
+
     private readonly ILogger<AuditController> _logger;
 
     private readonly IOptions<AuditLogsMailConfiguration> _auditLogsMailOptions;
@@ -50,6 +55,7 @@ public class AuditController : ControllerBase
     [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(string), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status503ServiceUnavailable)]
     [ProducesResponseType(typeof(string), StatusCodes.Status504GatewayTimeout)]
     public async Task<IActionResult> StartAudit(
         [FromBody] StartAuditModel model,
@@ -139,6 +145,16 @@ public class AuditController : ControllerBase
                     {
                         metrics.Add("failed", "invalid pat");
                         return Unauthorized("PAT is invalid");
+                    }
+
+                    if (auditResult.HasError<AdoThrottledError>(out var throttledErrors))
+                    {
+                        metrics.Add("failed", "azure devops throttled the audit");
+
+                        // Tell the caller when to come back; without a hint from Azure DevOps, wait out a minute.
+                        var retryAfter = throttledErrors.First().RetryAfter ?? DefaultRetryAfter;
+                        Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+                        return StatusCode(StatusCodes.Status503ServiceUnavailable, "Azure DevOps is limiting the requests, try again later");
                     }
 
                     if (auditResult.HasError<AdoRequestTimedOutError>())

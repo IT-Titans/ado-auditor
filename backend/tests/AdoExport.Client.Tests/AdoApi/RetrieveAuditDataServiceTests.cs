@@ -156,6 +156,47 @@ public class RetrieveAuditDataServiceTests
     }
 
     [Test]
+    public async Task A_lasting_429_becomes_AdoThrottledError_carrying_the_wait()
+    {
+        var client = new Mock<IAdoApiClient>();
+        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new AdoThrottledException(TimeSpan.FromSeconds(7)));
+
+        var result = await CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
+
+        result.IsFailed.Should().BeTrue();
+        result.Errors.OfType<AdoThrottledError>().Should().ContainSingle().Which.RetryAfter.Should().Be(TimeSpan.FromSeconds(7));
+        result.HasError<ExceptionalError>().Should().BeTrue("the cause stays attached for the log");
+    }
+
+    [Test]
+    public async Task A_429_without_a_named_wait_becomes_AdoThrottledError_without_one()
+    {
+        var client = new Mock<IAdoApiClient>();
+        client.Setup(c => c.GetAllUsersAsync(It.IsAny<CancellationToken>())).ThrowsAsync(Http(HttpStatusCode.TooManyRequests));
+
+        var result = await CreateService(client.Object).GetRawAuditDataAsync(CancellationToken.None);
+
+        result.Errors.OfType<AdoThrottledError>().Should().ContainSingle().Which.RetryAfter.Should().BeNull();
+    }
+
+    [Test]
+    public async Task A_lasting_429_from_the_real_client_reaches_the_user_as_AdoThrottledError()
+    {
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(5));
+            return response;
+        });
+        var client = CreateWithRetries(handler, new AdoApiConfiguration { MaxRetries = 1 });
+
+        var result = await CreateService(client).GetRawAuditDataAsync(CancellationToken.None);
+
+        result.Errors.OfType<AdoThrottledError>().Should().ContainSingle().Which.RetryAfter.Should().Be(TimeSpan.FromSeconds(5));
+        handler.Requests.Should().HaveCount(2);
+    }
+
+    [Test]
     public async Task A_401_from_the_real_client_reaches_the_user_as_InvalidPatError()
     {
         // End to end through AdoApiClient: guards the link between EnsureSuccessStatusCode and the error mapping.

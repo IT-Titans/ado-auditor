@@ -16,6 +16,7 @@ using AdoExport.Api.Services.Notifications;
 using AdoExport.Api.Services.UserConsent;
 using AdoExport.Auditing;
 using AdoExport.Client.AdoApi;
+using AdoExport.Client.AdoApi.Http;
 using AdoExport.Common.Services;
 
 using FluentValidation;
@@ -84,6 +85,15 @@ internal static class HostingExtensions
 
     private static WebApplicationBuilder AddApiClient(this WebApplicationBuilder builder)
     {
+        builder.Services.AddOptionsWithFluentValidation<AdoApiConfiguration>(AdoApiConfiguration.ConfigurationSectionName);
+
+        // The requests to Azure DevOps go through their own client, so that only they are retried when
+        // Azure DevOps throttles. The plain client stays untouched for everything else.
+        builder.Services.AddTransient<ThrottlingRetryHandler>();
+        builder.Services
+            .AddHttpClient(AdoApiClient.HttpClientName)
+            .AddHttpMessageHandler<ThrottlingRetryHandler>();
+
         builder.Services.AddScoped<IAdoApiClient, AdoApiClient>();
         builder.Services.AddScoped<IClientConfigProvider, ClientConfigProvider>();
         builder.Services.AddScoped<IRetrieveAuditDataService, RetrieveAuditDataService>();

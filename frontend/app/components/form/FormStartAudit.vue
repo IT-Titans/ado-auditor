@@ -63,6 +63,16 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
             statusCode: 504,
             statusMessage: "Azure DevOps did not answer in time. Please start the audit again.",
           });
+        } else if (response.status === 503 && response.headers.get("retry-after")) {
+          // The backend answers 503 with Retry-After when Azure DevOps kept throttling the
+          // audit. A 503 without the header comes from somewhere else and keeps the
+          // generic message.
+          const seconds = Number(response.headers.get("retry-after"));
+          const wait = Number.isFinite(seconds) && seconds > 0 ? `${Math.ceil(seconds)} seconds` : "a minute";
+          throw createError({
+            statusCode: 503,
+            statusMessage: `Azure DevOps is limiting the requests for this organization at the moment. Please try again in ${wait}.`,
+          });
         } else if (response.status === 500) {
           throw createError({
             statusCode: response.status,

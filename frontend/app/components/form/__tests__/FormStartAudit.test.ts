@@ -161,4 +161,39 @@ describe("FormStartAudit after hydration", () => {
 
     await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps did not answer in time."));
   });
+
+  it.each([
+    ["42", "Please try again in 42 seconds."],
+    ["Fri, 18 Dec 2026 08:00:00 GMT", "Please try again in a minute."],
+  ])("says that Azure DevOps is limiting the requests for a 503 with Retry-After %j", async (retryAfter, expected) => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 503, headers: new Headers({ "retry-after": retryAfter }) } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps is limiting the requests"));
+    expect(wrapper.text()).toContain(expected);
+  });
+
+  it("keeps the generic message for a 503 without Retry-After", async () => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 503, headers: new Headers() } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("An unknown error has occurred."));
+    expect(wrapper.text()).not.toContain("Azure DevOps is limiting");
+  });
 });

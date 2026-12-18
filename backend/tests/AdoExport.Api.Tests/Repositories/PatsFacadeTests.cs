@@ -5,10 +5,13 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Client.AdoApi;
 using AdoExport.Auditing.Rules;
 using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
+
+using Microsoft.Extensions.Options;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -29,7 +32,7 @@ public class PatsFacadeTests
 
     private readonly ScopedAuditKeyBearer _bearer = new();
 
-    private PatsFacade CreateSut()
+    private PatsFacade CreateSut(AdoApiConfiguration? configuration = null)
     {
         _rulesRepository
             .Setup(rules => rules.GetRuleDtosForAsync(It.IsAny<ImmutableArray<AuditResult>>(), It.IsAny<ImmutableArray<AuditResult>>()))
@@ -40,7 +43,8 @@ public class PatsFacadeTests
             _auditRepository.Object,
             _userRepository.Object,
             _rulesRepository.Object,
-            _bearer);
+            _bearer,
+            Options.Create(configuration ?? new AdoApiConfiguration()));
     }
 
     private Task<T> Run<T>(Func<Task<T>> action) => InScopeAsync(_bearer, action);
@@ -381,16 +385,49 @@ public class PatsFacadeTests
     public void RejectsMissingCollaborators()
     {
         var logger = NullLogger<PatsFacade>.Instance;
+        var options = Options.Create(new AdoApiConfiguration());
 
-        FluentActions.Invoking(() => new PatsFacade(null!, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, _bearer))
+        FluentActions.Invoking(() => new PatsFacade(null!, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new PatsFacade(logger, null!, _userRepository.Object, _rulesRepository.Object, _bearer))
+        FluentActions.Invoking(() => new PatsFacade(logger, null!, _userRepository.Object, _rulesRepository.Object, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, null!, _rulesRepository.Object, _bearer))
+        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, null!, _rulesRepository.Object, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, _userRepository.Object, null!, _bearer))
+        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, _userRepository.Object, null!, _bearer, options))
             .Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, null!))
+        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, null!, options))
             .Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => new PatsFacade(logger, _auditRepository.Object, _userRepository.Object, _rulesRepository.Object, _bearer, null!))
+            .Should().Throw<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task GetAllPatsById_ResolvesNoMoreTokensAtOnceThanConfigured()
+    {
+        const int limit = 3;
+        var probe = new ConcurrencyProbe(saturation: limit);
+        var owner = User("aad.anna");
+        GivenAudit(Audit(
+            pats: Enumerable.Range(0, 12)
+                .Select(i => ResultFor(Token($"pat-{i}", "uid", $"Token {i}"), DomainSeverities.Ok))
+                .ToArray()));
+        GivenTokenOwner("uid", owner);
+        var sut = CreateSut(new AdoApiConfiguration { MaxDegreeOfParallelism = limit });
+
+        // The rules are looked up once per token, but only inside the parallel loop, which makes them the
+        // place to count how many tokens are being resolved at the same time.
+        _rulesRepository
+            .Setup(rules => rules.GetRuleDtosForAsync(It.IsAny<ImmutableArray<AuditResult>>(), It.IsAny<ImmutableArray<AuditResult>>()))
+            .Returns(async () =>
+            {
+                await probe.EnterAsync();
+                return (IReadOnlyList<RuleDto>)[];
+            });
+
+        var result = await Run(sut.GetAllPatsByIdAsync);
+
+        result.Value.Should().HaveCount(12);
+        probe.Saturated.Should().BeTrue("the configured number of lookups should really run side by side");
+        probe.Peak.Should().Be(limit);
     }
 }

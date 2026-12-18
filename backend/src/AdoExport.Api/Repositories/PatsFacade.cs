@@ -5,8 +5,11 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Formatters;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Client.AdoApi;
 
 using FluentResults;
+
+using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Repositories;
 
@@ -22,24 +25,29 @@ public class PatsFacade : IPatsFacade
 
     private readonly ScopedAuditKeyBearer _auditKeyBearer;
 
+    private readonly int _maxDegreeOfParallelism;
+
     public PatsFacade(
         ILogger<PatsFacade> logger,
         IAuditRepository auditRepository,
         IUserRepository userRepository,
         IRulesRepository rulesRepository,
-        ScopedAuditKeyBearer auditKeyBearer)
+        ScopedAuditKeyBearer auditKeyBearer,
+        IOptions<AdoApiConfiguration> adoApiOptions)
     {
         Guard.IsNotNull(logger);
         Guard.IsNotNull(auditRepository);
         Guard.IsNotNull(userRepository);
         Guard.IsNotNull(rulesRepository);
         Guard.IsNotNull(auditKeyBearer);
+        Guard.IsNotNull(adoApiOptions);
 
         _logger = logger;
         _auditRepository = auditRepository;
         _userRepository = userRepository;
         _rulesRepository = rulesRepository;
         _auditKeyBearer = auditKeyBearer;
+        _maxDegreeOfParallelism = adoApiOptions.Value.MaxDegreeOfParallelism;
     }
 
     /// <inheritdoc />
@@ -113,7 +121,7 @@ public class PatsFacade : IPatsFacade
         }
 
         var patsById = new ConcurrentDictionary<string, GetPatById>();
-        await Parallel.ForEachAsync(allPatsResult.Value.Pats, async (patDto, cancellationToken) =>
+        await Parallel.ForEachAsync(allPatsResult.Value.Pats, new ParallelOptions { MaxDegreeOfParallelism = _maxDegreeOfParallelism }, async (patDto, cancellationToken) =>
         {
             var patByIdResult = await GetPatByIdAsync(patDto.Id).ConfigureAwait(false);
             if (patByIdResult.IsFailed)
