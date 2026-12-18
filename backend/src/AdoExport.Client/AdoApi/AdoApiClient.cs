@@ -1,14 +1,17 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Text.Json;
 
 using AdoExport.Client.AdoApi.Helpers;
+using AdoExport.Client.AdoApi.Http;
 using AdoExport.Client.AdoApi.Models;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 // ReSharper disable ConvertClosureToMethodGroup
 
@@ -39,6 +42,12 @@ public sealed class AdoApiClient : IAdoApiClient
     /// </summary>
     public const int MaxUserEntitlementPages = 1000;
 
+    /// <summary>
+    /// Name of the HTTP client that carries the requests to Azure DevOps. It is registered with the retry
+    /// handler for throttled requests.
+    /// </summary>
+    public const string HttpClientName = "AzureDevOps";
+
     private const string ApiVersion = "7.1-preview.1";
 
     private readonly ILogger _logger;
@@ -47,18 +56,23 @@ public sealed class AdoApiClient : IAdoApiClient
 
     private readonly IClientConfigProvider _clientConfigProvider;
 
+    private readonly AdoApiConfiguration _configuration;
+
     public AdoApiClient(
         ILogger<AdoApiClient> logger,
         IHttpClientFactory clientFactory,
-        IClientConfigProvider clientConfigProvider)
+        IClientConfigProvider clientConfigProvider,
+        IOptions<AdoApiConfiguration> options)
     {
         Guard.IsNotNull(logger);
         Guard.IsNotNull(clientFactory);
         Guard.IsNotNull(clientConfigProvider);
+        Guard.IsNotNull(options);
 
         _logger = logger;
         _clientFactory = clientFactory;
         _clientConfigProvider = clientConfigProvider;
+        _configuration = options.Value;
     }
 
     /// <inheritdoc />
@@ -76,7 +90,8 @@ public sealed class AdoApiClient : IAdoApiClient
                 new Dictionary<string, string?>
                 {
                     { "api-version", ApiVersion},
-                }))
+                }),
+            cancellationToken)
             .ConfigureAwait(false);
 
         return JsonSerializer.Deserialize<GetUserEntitlementsByUserEntitlementIdResponseDto>(responseContent) ??
@@ -87,7 +102,7 @@ public sealed class AdoApiClient : IAdoApiClient
     public async Task<GetUserEntitlementsByUserEntitlementIdResponseDto[]> GetUserEntitlementsByUserIdsAsync(string[] userEntitlementIds, CancellationToken cancellationToken)
     {
         var entitlements = new ConcurrentQueue<GetUserEntitlementsByUserEntitlementIdResponseDto>();
-        await Parallel.ForEachAsync(userEntitlementIds, cancellationToken, async (userEntitlementId, token) =>
+        await Parallel.ForEachAsync(userEntitlementIds, CreateParallelOptions(cancellationToken), async (userEntitlementId, token) =>
             {
                 // Get User entitlements for a specific user using the userId -> contains a list of projectEntitlements and groupAssignments
                 var userEntitlements = await GetUserEntitlementsByUserIdAsync(userEntitlementId, token)
@@ -121,8 +136,8 @@ public sealed class AdoApiClient : IAdoApiClient
                          {
                              { "continuationToken", continuationToken },
                              { "api-version", ApiVersion},
-                         })
-                     )
+                         }),
+                     cancellationToken)
                 .ConfigureAwait(false);
 
             var allUsersResponse = JsonSerializer.Deserialize<GetAllUsersResponseDto>(responseContent) ??
@@ -162,7 +177,8 @@ public sealed class AdoApiClient : IAdoApiClient
             var responseContent = await RequestAsync(
                     QueryHelpers.BuildUrlWithQueryString(
                         $"https://vssps.dev.azure.com/{UrlSegment.Escape(clientConfig.OrganizationName)}/_apis/tokenadmin/personalaccesstokens/{UrlSegment.Escape(subjectDescriptor)}",
-                        queryParams))
+                        queryParams),
+                            cancellationToken)
                 .ConfigureAwait(false);
 
             var allSessionTokensResponse = JsonSerializer.Deserialize<GetSessionTokenDetailsForPersonalAccessTokenResponseDto>(responseContent) ??
@@ -179,7 +195,7 @@ public sealed class AdoApiClient : IAdoApiClient
     public async Task<SessionTokenWithUser[]> GetSessionTokenDetailsForPersonalAccessTokenAsync(UserDto[] users, bool? isPublic, CancellationToken cancellationToken)
     {
         var sessionTokenDetails = new ConcurrentQueue<SessionTokenWithUser>();
-        await Parallel.ForEachAsync(users, cancellationToken, async (user, token) =>
+        await Parallel.ForEachAsync(users, CreateParallelOptions(cancellationToken), async (user, token) =>
             {
                 // Get User entitlements for a specific user using the userId -> contains a list of projectEntitlements and groupAssignments
                 var sessionTokenDetailsResponse = await GetSessionTokenDetailsForPersonalAccessTokenAsync(user.Descriptor, isPublic, token)
@@ -229,7 +245,8 @@ public sealed class AdoApiClient : IAdoApiClient
                         { "top", UserEntitlementsPageSize.ToString(CultureInfo.InvariantCulture) },
                         { "skip", (page * UserEntitlementsPageSize).ToString(CultureInfo.InvariantCulture) },
                         { "api-version", ApiVersion},
-                    }))
+                    }),
+                cancellationToken)
                 .ConfigureAwait(false);
 
             var userEntitlementsResponse = JsonSerializer.Deserialize<GetAllUserEntitlementsResponseDto>(responseContent) ??
@@ -274,8 +291,8 @@ public sealed class AdoApiClient : IAdoApiClient
                         {
                             { "continuationToken", continuationToken },
                             { "api-version", ApiVersion},
-                        })
-                )
+                        }),
+                    cancellationToken)
                 .ConfigureAwait(false);
 
             var allGroupsResponse = JsonSerializer.Deserialize<GetAllGroupsResponseDto>(responseContent) ??
@@ -302,7 +319,8 @@ public sealed class AdoApiClient : IAdoApiClient
                 new Dictionary<string, string?>
                 {
                     { "api-version", ApiVersion},
-                }))
+                }),
+            cancellationToken)
             .ConfigureAwait(false);
 
         var membershipsResponse = JsonSerializer.Deserialize<GetSubjectMembershipsResponseDto>(responseContent) ??
@@ -315,7 +333,7 @@ public sealed class AdoApiClient : IAdoApiClient
     public async Task<Dictionary<string, GroupDto[]>> MatchUsersWithGroupMembershipsAsync(UserDto[] usersToMatch, GroupDto[] allGroups, CancellationToken cancellationToken)
     {
         var userGroupMemberships = new ConcurrentDictionary<string, GroupDto[]>();
-        await Parallel.ForEachAsync(usersToMatch, cancellationToken, async (user, token) =>
+        await Parallel.ForEachAsync(usersToMatch, CreateParallelOptions(cancellationToken), async (user, token) =>
             {
                 var memberships = await GetMembershipsAsync(user.Descriptor, token).ConfigureAwait(false);
                 var groups = new List<GroupDto>();
@@ -369,7 +387,7 @@ public sealed class AdoApiClient : IAdoApiClient
             requestedGroups++;
 
             // Only direct members come back, so nested groups have to be followed one level at a time.
-            var members = await GetMembersAsync(groupDescriptor).ConfigureAwait(false);
+            var members = await GetMembersAsync(groupDescriptor, cancellationToken).ConfigureAwait(false);
             foreach (var member in members)
             {
                 if (groupsByDescriptor.ContainsKey(member.MemberDescriptor))
@@ -390,7 +408,7 @@ public sealed class AdoApiClient : IAdoApiClient
         return administrators;
     }
 
-    private async Task<GraphMembershipDto[]> GetMembersAsync(string containerDescriptor)
+    private async Task<GraphMembershipDto[]> GetMembersAsync(string containerDescriptor, CancellationToken cancellationToken)
     {
         var clientConfig = await GetClientConfigAsync().ConfigureAwait(false);
 
@@ -404,7 +422,8 @@ public sealed class AdoApiClient : IAdoApiClient
                         { "direction", "down" },
                         { "depth", "1" },
                         { "api-version", ApiVersion},
-                    }))
+                    }),
+                cancellationToken)
             .ConfigureAwait(false);
 
         var membersResponse = JsonSerializer.Deserialize<GetSubjectMembershipsResponseDto>(responseContent) ??
@@ -422,7 +441,7 @@ public sealed class AdoApiClient : IAdoApiClient
     {
         var clientConfig = await GetClientConfigAsync().ConfigureAwait(false);
 
-        var client = _clientFactory.CreateClient();
+        var client = _clientFactory.CreateClient(HttpClientName);
 
         client.DefaultRequestHeaders.Accept.Clear();
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -436,15 +455,31 @@ public sealed class AdoApiClient : IAdoApiClient
         return client;
     }
 
-    private async Task<string> RequestAsync(string requestUri)
+    private ParallelOptions CreateParallelOptions(CancellationToken cancellationToken)
+    {
+        return new ParallelOptions
+        {
+            CancellationToken = cancellationToken,
+            MaxDegreeOfParallelism = _configuration.MaxDegreeOfParallelism,
+        };
+    }
+
+    private async Task<string> RequestAsync(string requestUri, CancellationToken cancellationToken)
     {
         var client = await GetAuthorizedClientAsync().ConfigureAwait(false);
 
-        using var response = await client.GetAsync(requestUri).ConfigureAwait(false);
+        using var response = await client.GetAsync(requestUri, cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        {
+            // The retry handler has already spent its allowance. The wait Azure DevOps named is the only
+            // part of the answer the caller needs, and an exception cannot carry the headers.
+            throw new AdoThrottledException(RetryAfterHeader.Read(response.Headers, TimeProvider.System.GetUtcNow()));
+        }
 
         response.EnsureSuccessStatusCode();
 
-        var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        var content = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (IsJson(response, content) == false)
         {
             throw new NonJsonResponseException(response.StatusCode, response.Content.Headers.ContentType?.MediaType);

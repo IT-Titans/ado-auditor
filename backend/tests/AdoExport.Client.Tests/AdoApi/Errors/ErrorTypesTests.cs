@@ -45,4 +45,18 @@ public class ErrorTypesTests
         new AdoRequestTimedOutError("m").Message.Should().Be("m");
         new AdoRequestTimedOutError("m", cause).Reasons.Should().Contain(cause);
     }
+
+    [Test]
+    public void AdoThrottledError_carries_the_wait_message_and_cause()
+    {
+        var cause = new Error("inner");
+
+        var named = new AdoThrottledError(TimeSpan.FromSeconds(3), "m");
+        named.RetryAfter.Should().Be(TimeSpan.FromSeconds(3));
+        named.Message.Should().Be("m");
+
+        var unnamed = new AdoThrottledError(null, "m", cause);
+        unnamed.RetryAfter.Should().BeNull();
+        unnamed.Reasons.Should().Contain(cause);
+    }
 }

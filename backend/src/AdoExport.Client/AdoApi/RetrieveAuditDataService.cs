@@ -44,6 +44,12 @@ public sealed class RetrieveAuditDataService : IRetrieveAuditDataService
                     return Result.Fail(new InsufficientRightsError("PAT scopes are invalid or user lacks permissions"));
                 case HttpStatusCode.Unauthorized:
                     return Result.Fail(new InvalidPatError());
+                case HttpStatusCode.TooManyRequests:
+                    _logger.LogWarning(e, "Azure DevOps kept throttling the audit");
+                    return Result.Fail(new AdoThrottledError(
+                        (e as AdoThrottledException)?.RetryAfter,
+                        "Azure DevOps is throttling the requests",
+                        new ExceptionalError(e)));
                 default:
                     _logger.LogError(e, "Failed to gather data to audit organization");
                     return Result.Fail(new ExceptionalError("Failed gathering data for audit", e));
