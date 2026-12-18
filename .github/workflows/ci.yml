@@ -24,17 +24,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The runner image is a fixed one and the same that azure-pipelines.yml names, so a pull
+  # request is checked on what later builds the release. Raise both together.
   backend:
     name: Backend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      # The version azure-pipelines.yml installs is whatever is current on the day. A
-      # fixed one keeps a new release of the tool from changing the coverage figures
-      # of a pull request that did not touch them.
-      REPORTGENERATOR_VERSION: '5.6.0'
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,7 +45,12 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The tests run in a time zone that is not UTC and that is on another calendar day
+      # than UTC for half of the day. Code that reads the local time where it means UTC
+      # passes on a runner in UTC and fails here.
       - name: Run the backend tests
+        env:
+          TZ: Pacific/Auckland
         run: >
           dotnet test backend/AdoExport.Api.sln
           -c Release
@@ -59,11 +62,16 @@ jobs:
       # ReportGenerator merges the per-project reports before anything is judged on
       # them. Each test project emits its own file covering overlapping assemblies, and
       # a line counts as covered if any project reaches it.
+      #
+      # The tool and its version come from backend/.config/dotnet-tools.json, the same
+      # file azure-pipelines.yml restores from. A fixed version keeps a new release of the
+      # tool from changing the coverage figures of a pull request that did not touch them.
       - name: Merge the coverage reports
         if: ${{ !cancelled() }}
+        working-directory: backend
         run: |
-          dotnet tool install dotnet-reportgenerator-globaltool --version "$REPORTGENERATOR_VERSION" --tool-path "$RUNNER_TEMP/tools"
-          "$RUNNER_TEMP/tools/reportgenerator" \
+          dotnet tool restore
+          dotnet tool run reportgenerator \
             "-reports:$RUNNER_TEMP/testresults/**/coverage.cobertura.xml" \
             "-targetdir:$RUNNER_TEMP/coverage" \
             "-reporttypes:Cobertura"
@@ -87,7 +95,7 @@ jobs:
 
   frontend:
     name: Frontend
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     defaults:
       run:
@@ -139,7 +147,7 @@ jobs:
   # that is supposed to deploy it.
   images:
     name: Images
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       # The commit the images are told they are built from, which /api/version reports.

@@ -19,6 +19,14 @@ trigger:
 # forks. This pipeline holds both, and therefore only runs for what has been merged
 # into dev and main.
 pr: none
+
+# One image for every job, the deployment jobs included, and a fixed one: ubuntu-latest
+# moves to the next release on a day Microsoft chooses, and a build that deploys should
+# not change its tools on its own. .github/workflows/ci.yml names the same image, so a
+# pull request is checked on what later builds the release. Raise both together.
+pool:
+  vmImage: 'ubuntu-26.04'
+
 variables:
   sha: $(Build.SourceVersion)
   tag: $(Build.SourceBranchName)-$(Build.BuildId)
@@ -27,21 +35,22 @@ stages:
 
 # Run the backend test suite and publish results and coverage
 #
-# The SDK version comes from global.json at the repository root, which is the
-# single source of truth for the toolchain. The pin here only selects the feature
-# band to install on the agent.
+# The SDK version comes from global.json at the repository root, which is the single
+# source of truth for the toolchain: the agent installs exactly that version.
 - stage: test
   displayName: Test
   jobs:
   - job: backend_tests
     displayName: Backend
-    pool: { vmImage: 'ubuntu-latest' }
     steps:
       - task: UseDotNet@2
-        displayName: Install .NET SDK 10
+        displayName: Install the .NET SDK named in global.json
         inputs:
           packageType: sdk
-          version: '10.0.x'
+          useGlobalJson: true
+      # The tests run in a time zone that is not UTC and that is on another calendar day
+      # than UTC for half of the day. Code that reads the local time where it means UTC
+      # passes on an agent that runs in UTC and fails here.
       - script: >
           dotnet test backend/AdoExport.Api.sln
           -c Release
@@ -50,6 +59,8 @@ stages:
           --results-directory "$(Agent.TempDirectory)/testresults"
           --collect:"XPlat Code Coverage"
         displayName: Run backend tests
+        env:
+          TZ: Pacific/Auckland
       # succeededOrFailed, because a failing test run is exactly when the report matters.
       - task: PublishTestResults@2
         displayName: Publish test results
@@ -70,13 +81,16 @@ stages:
       # a line counts as covered if any project reaches it. Reading one file per
       # assembly undercounts: on 12.11.2026 that difference was 14 points for
       # AdoExport.Auditing.
+      #
+      # The tool and its version come from backend/.config/dotnet-tools.json.
       - script: |
-          dotnet tool install --global dotnet-reportgenerator-globaltool
-          "$HOME/.dotnet/tools/reportgenerator" \
+          dotnet tool restore
+          dotnet tool run reportgenerator \
             "-reports:$(Agent.TempDirectory)/testresults/**/coverage.cobertura.xml" \
             "-targetdir:$(Agent.TempDirectory)/coverage" \
             "-reporttypes:Cobertura"
         displayName: Merge coverage reports
+        workingDirectory: backend
         condition: succeededOrFailed()
 
       - task: PowerShell@2
@@ -89,7 +103,6 @@ stages:
 
   - job: frontend_tests
     displayName: Frontend
-    pool: { vmImage: 'ubuntu-latest' }
     steps:
       - task: NodeTool@0
         displayName: Install Node 22
@@ -132,7 +145,6 @@ stages:
   jobs:
   - job: backend
     displayName: Backend
-    pool: { vmImage: 'ubuntu-latest' }
     steps:
       # Build backend
       #
@@ -172,7 +184,6 @@ stages:
 
   - job: frontend
     displayName: Frontend
-    pool: { vmImage: 'ubuntu-latest' }
     steps:
       # Build frontend, told the commit that GET /api/version reports
       - task: Docker@2

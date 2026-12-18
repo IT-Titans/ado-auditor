@@ -20,4 +20,15 @@ A pull request runs the tests of the solution and requires 90 % line coverage, i
 dotnet test backend/AdoExport.Api.sln
 ```
 
+The coverage figure of the pull request comes from the merged report of all test projects. To get the same figure locally, from `backend/`:
+
+```sh
+dotnet test AdoExport.Api.sln -c Release --settings coverage.runsettings --collect:"XPlat Code Coverage" --results-directory ../artifacts/testresults
+dotnet tool restore
+dotnet tool run reportgenerator "-reports:../artifacts/testresults/**/coverage.cobertura.xml" "-targetdir:../artifacts/coverage" "-reporttypes:Cobertura"
+pwsh ./Check-Coverage.ps1 -ReportPath ../artifacts/coverage/Cobertura.xml -Minimum 90
+```
+
+Both pipelines run the tests in the time zone `Pacific/Auckland`, which is twelve or thirteen hours ahead of UTC. A test that passes on your machine and fails there usually reads the local time where it means UTC; set `TZ=Pacific/Auckland` (Linux, macOS) to see it locally.
+
 [Architecture](../architecture.md) describes how the parts of the backend work together during an audit.
