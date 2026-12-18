@@ -196,6 +196,15 @@ namespace AdoExport.Api.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Unknown.
+        /// </summary>
+        internal static string Pat_Unknown_Owner {
+            get {
+                return ResourceManager.GetString("Pat_Unknown_Owner", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Expires.
         /// </summary>
         internal static string Pat_Label_ExpiresAt {

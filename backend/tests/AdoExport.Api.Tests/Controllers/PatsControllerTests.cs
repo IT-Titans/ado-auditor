@@ -38,6 +38,21 @@ public class PatsControllerTests : ControllerTestBase
     }
 
     [Test]
+    public async Task GetAllPats_ListsATokenWhoseOwnerCannotBeFoundWithANullUser()
+    {
+        var auditId = await Factory.SeedAuditAsync(TestAuditData.Create(firstPatOwnerUnresolvable: true));
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.GetAsync($"/api/pats?auditId={auditId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var pats = (await ReadJsonAsync(response)).GetProperty("pats").EnumerateArray().ToDictionary(pat => pat.GetProperty("id").GetString()!);
+        pats.Keys.Should().BeEquivalentTo(TestAuditData.FirstPatId, TestAuditData.SecondPatId);
+        pats[TestAuditData.FirstPatId].GetProperty("user").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        pats[TestAuditData.SecondPatId].GetProperty("user").GetProperty("userName").GetString().Should().Be("Bob");
+    }
+
+    [Test]
     public async Task GetAllPats_WithoutAuditId_ReturnsBadRequest()
     {
         using var client = Factory.CreateUniqueClient();

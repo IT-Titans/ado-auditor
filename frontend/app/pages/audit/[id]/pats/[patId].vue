@@ -94,15 +94,17 @@ const pageTitle = computed(() => {
             <div class="flex gap-2">
               <Label class="font-semibold">Created By:</Label>
               <ULink
+                v-if="data?.pat.user"
                 :to="
                   '/audit/' +
                   $route.params.id +
                   '/users/' +
-                  data?.pat.user?.userId
+                  data.pat.user.userId
                 "
                 class="text-sm"
-                >{{ data?.pat.user?.userName }}</ULink
+                >{{ data.pat.user.userName }}</ULink
               >
+              <p v-else class="text-sm">No Data</p>
             </div>
           </div>
           <div class="flex flex-col gap-2">

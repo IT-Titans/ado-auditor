@@ -217,6 +217,9 @@
   <data name="PatsOverviewSection_Title" xml:space="preserve">
     <value>PATs</value>
   </data>
+  <data name="Pat_Unknown_Owner" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
   <data name="Pats_No_Pats_Found" xml:space="preserve">
     <value>No PATs found</value>
   </data>

@@ -320,8 +320,7 @@ public class UsersFacadeTests
         var pats = result.Value.Pats.ToDictionary(pat => pat.Id);
         var firstPat = pats["pat-1"];
         firstPat.Name.Should().Be("First");
-        firstPat.User.UserId.Should().Be("aad.anna");
-        firstPat.User.Name.Should().Be("Anna");
+        firstPat.User.Should().BeEquivalentTo(new PatDetailsUserDto { UserId = "aad.anna", Name = "Anna" });
         firstPat.CreatedAt.Should().Be("2026-01-02 03:04:05Z");
         firstPat.ExpiresIn.Should().Be("2026-07-08 09:10:11Z");
         firstPat.Scopes.Should().Equal("vso.code", "vso.build_execute");

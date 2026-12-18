@@ -43,6 +43,34 @@ public class AuditPdfReportDocumentTests
     }
 
     [Test]
+    public void ReportWithATokenWithoutAnOwnerIsStillAValidPdf()
+    {
+        var model = ReportTestData.CreateFullModel();
+        var orphan = ReportTestData.Pat("pat-orphan", "Orphaned token", hasOwner: false);
+        model = new AuditPdfModel
+        {
+            Audit = model.Audit,
+            Organization = model.Organization,
+            RulesOverview = model.RulesOverview,
+            UsersOverview = model.UsersOverview,
+            UsersById = model.UsersById,
+            PatsOverview = new PatsOverview { Pats = [.. model.PatsOverview.Pats, orphan] },
+            PatsById = new PatsById
+            {
+                Pats = new Dictionary<string, AdoExport.Api.Repositories.GetPatById>(model.PatsById.Pats)
+                {
+                    ["pat-orphan"] = ReportTestData.PatById(orphan, []),
+                },
+            },
+        };
+
+        var pdf = ReportRenderer.RenderReport(model);
+
+        PdfInspector.LooksLikePdf(pdf).Should().BeTrue();
+        PdfInspector.LinkTargets(pdf).Should().Contain("pat-pat-orphan");
+    }
+
+    [Test]
     public void FullReportLinksToEverySectionThatHasData()
     {
         var model = ReportTestData.CreateFullModel();

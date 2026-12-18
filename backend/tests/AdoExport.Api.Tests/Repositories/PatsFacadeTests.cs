@@ -100,6 +100,25 @@ public class PatsFacadeTests
     }
 
     [Test]
+    public async Task GetAllPats_KeepsATokenWhoseOwnerCannotBeFound()
+    {
+        GivenAudit(Audit(pats:
+        [
+            ResultFor(Token("pat-orphan", "uid-gone", "Orphaned token"), DomainSeverities.Warning),
+            ResultFor(Token("pat-anna", "uid-anna", "Anna token"), DomainSeverities.Ok),
+        ]));
+        GivenTokenOwner("uid-anna", User("aad.anna", "Anna"));
+        var sut = CreateSut();
+
+        var result = await Run(sut.GetAllPatsAsync);
+
+        var pats = result.Value.Pats.ToDictionary(pat => pat.Id);
+        pats.Should().HaveCount(2);
+        pats["pat-orphan"].User.Should().BeNull();
+        pats["pat-anna"].User.Should().NotBeNull();
+    }
+
+    [Test]
     public async Task GetAllPats_MapsTokenOwnerDatesAndScopes()
     {
         var owner = User("aad.anna", "Anna");
@@ -116,8 +135,7 @@ public class PatsFacadeTests
 
         var pat = result.Value.Pats.Single();
         pat.Name.Should().Be("Deploy token");
-        pat.User.UserId.Should().Be("aad.anna");
-        pat.User.Name.Should().Be("Anna");
+        pat.User.Should().BeEquivalentTo(new PatDetailsUserDto { UserId = "aad.anna", Name = "Anna" });
         pat.CreatedAt.Should().Be("2026-03-04 05:06:07Z");
         pat.ExpiresIn.Should().Be("2026-09-10 11:12:13Z");
         pat.Scopes.Should().Equal("vso.code", "vso.packaging", "vso.release");
@@ -160,8 +178,8 @@ public class PatsFacadeTests
         var result = await Run(sut.GetAllPatsAsync);
 
         var pats = result.Value.Pats.ToDictionary(pat => pat.Id);
-        pats["pat-anna"].User.UserId.Should().Be("aad.anna");
-        pats["pat-ben"].User.UserId.Should().Be("aad.ben");
+        pats["pat-anna"].User.Should().BeEquivalentTo(new PatDetailsUserDto { UserId = "aad.anna", Name = "Anna" });
+        pats["pat-ben"].User.Should().BeEquivalentTo(new PatDetailsUserDto { UserId = "aad.ben", Name = "Ben" });
     }
 
     // ---- GetPatByIdAsync ----
@@ -240,6 +258,19 @@ public class PatsFacadeTests
     }
 
     [Test]
+    public async Task GetPatById_ReturnsATokenWhoseOwnerCannotBeFoundWithoutAnOwner()
+    {
+        GivenAudit(Audit(pats: [ResultFor(Token("pat-orphan", "uid-gone", "Orphaned token"), DomainSeverities.Warning)]));
+        var sut = CreateSut();
+
+        var result = await Run(() => sut.GetPatByIdAsync("pat-orphan"));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Pat.Name.Should().Be("Orphaned token");
+        result.Value.Pat.User.Should().BeNull();
+    }
+
+    [Test]
     public async Task GetPatById_ReturnsOnlyTheRequestedTokensDetailsAndCounts()
     {
         var owner = User("aad.anna", "Anna");
@@ -258,8 +289,7 @@ public class PatsFacadeTests
         var pat = result.Value.Pat;
         pat.Id.Should().Be("pat-1");
         pat.Name.Should().Be("One");
-        pat.User.UserId.Should().Be("aad.anna");
-        pat.User.Name.Should().Be("Anna");
+        pat.User.Should().BeEquivalentTo(new PatDetailsUserDto { UserId = "aad.anna", Name = "Anna" });
         pat.CreatedAt.Should().Be("2026-03-04 05:06:07Z");
         pat.ExpiresIn.Should().Be("2026-09-10 11:12:13Z");
         pat.Scopes.Should().Equal("vso.code", "vso.work");

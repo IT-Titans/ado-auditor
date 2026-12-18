@@ -55,12 +55,13 @@ internal static class ReportTestData
         string userId = "user-1",
         string userName = "Alice Admin",
         string[]? scopes = null,
-        TotalSeverityCountsDto? counts = null)
+        TotalSeverityCountsDto? counts = null,
+        bool hasOwner = true)
         => new()
         {
             Id = id,
             Name = name,
-            User = new PatDetailsUserDto { UserId = userId, Name = userName },
+            User = hasOwner ? new PatDetailsUserDto { UserId = userId, Name = userName } : null,
             Scopes = scopes ?? ["vso.code", "vso.build"],
             CreatedAt = "2026-01-05T08:00:00Z",
             ExpiresIn = "2026-07-05T08:00:00Z",
