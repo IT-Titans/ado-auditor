@@ -150,7 +150,7 @@ The token passes through these places, in this order:
    server-rendered form that a browser could submit as a query string.
 2. **Nuxt server.** `audit/index.post.ts` reads the body and passes it on. It returns the
    organisation name and the audit id. The access log
-   ([`01.common.ts`](../frontend/server/middleware/01.common.ts)) writes method, address,
+   ([`01.common.ts`](../frontend/server/middleware/01.common.ts)) writes method, path,
    status and duration of a request, not its body.
 3. **Model.** The backend binds the body to
    [`StartAuditModel`](../backend/src/AdoExport.Api/Controllers/Models/StartAuditModel.cs),
@@ -208,10 +208,12 @@ No endpoint deletes an audit, renews it or lists audits. An id that was never is
 whose audit has expired get the same answer, HTTP 410 with "Audit not found or expired". The
 frontend treats 410 as expired and sends the user back to the form.
 
-The id appears in the address bar and the history of the browser, in the access log of the
-Nuxt server (as part of the requested address), in two log messages of the backend
+The id appears in the address bar and the history of the browser, in whatever request log
+the hosting platform in front of the containers keeps, in two log messages of the backend
 (`AuditRepository` when an audit is not found, `FeedbackController` when feedback arrives) and
 in the consent and metrics mails.
+The access log and the error lines of the Nuxt server write `{id}` in its place
+([Errors of the frontend](operations/frontend-errors.md)).
 
 ## What is stored where and for how long
 
