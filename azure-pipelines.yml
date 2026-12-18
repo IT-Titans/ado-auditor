@@ -1,4 +1,11 @@
+# batch keeps the runs of a branch from overlapping: pushes that arrive while a run is
+# in progress wait until it has finished and are then built together, as one run for the
+# newest commit. Without it every push starts its own run, and the exclusive lock on the
+# environments only keeps two runs from deploying at the same time. It does not order
+# them: on 16.12.2026 the run for an older commit reached the deployment three seconds
+# after the run for a newer one and deployed over it (#55).
 trigger:
+  batch: true
   branches:
     include:
       - dev
