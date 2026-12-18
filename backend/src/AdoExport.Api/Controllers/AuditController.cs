@@ -8,6 +8,7 @@ using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Api.Services.Notifications;
 using AdoExport.Api.Services.UserConsent;
+using AdoExport.Api.Telemetry;
 using AdoExport.Client.AdoApi.Errors;
 using AdoExport.Common.Errors;
 using AdoExport.Common.Services;
@@ -35,18 +36,28 @@ public class AuditController : ControllerBase
 
     private readonly ISendMailService _sendMailService;
 
+    private readonly IMailQueue _mailQueue;
+
+    private readonly AuditorTelemetry _telemetry;
+
     public AuditController(
         ILogger<AuditController> logger,
         IOptions<AuditLogsMailConfiguration> auditLogsMailOptions,
-        ISendMailService sendMailService)
+        ISendMailService sendMailService,
+        IMailQueue mailQueue,
+        AuditorTelemetry telemetry)
     {
         Guard.IsNotNull(logger);
         Guard.IsNotNull(auditLogsMailOptions);
         Guard.IsNotNull(sendMailService);
+        Guard.IsNotNull(mailQueue);
+        Guard.IsNotNull(telemetry);
 
         _logger = logger;
         _auditLogsMailOptions = auditLogsMailOptions;
         _sendMailService = sendMailService;
+        _mailQueue = mailQueue;
+        _telemetry = telemetry;
     }
 
     [EnableRateLimiting(RateLimitPolicies.Audit)]
@@ -97,11 +108,16 @@ public class AuditController : ControllerBase
                 AuditId = auditId.ToString(),
             };
 
-            if (model.AcceptedAnonymousAuditLogging.GetValueOrDefault())
+            var loggingAccepted = model.AcceptedAnonymousAuditLogging.GetValueOrDefault();
+            if (loggingAccepted)
             {
                 // only add the organization name if the user gave explicit consent to anonymous logging
                 metrics.Add("organizationName", model.Organization);
             }
+
+            // The same consent decides whether the span of the audit carries the organization
+            // name. The counters never do.
+            using var run = _telemetry.StartAudit(loggingAccepted ? model.Organization : null);
 
             try
             {
@@ -110,30 +126,35 @@ public class AuditController : ControllerBase
                 {
                     if (auditResult.RequestWasCanceled())
                     {
+                        run.Outcome = AuditOutcome.Cancelled;
                         metrics.Add("failed", "user canceled audit");
                         throw new OperationCanceledException(cancellationToken);
                     }
 
                     if (auditResult.HasError<OrganizationNotFoundError>())
                     {
+                        run.Outcome = AuditOutcome.OrganizationNotFound;
                         metrics.Add("failed", "organization not found");
                         return Unauthorized("Organization not found");
                     }
 
                     if (auditResult.HasError<InsufficientRightsError>())
                     {
+                        run.Outcome = AuditOutcome.MissingPermissions;
                         metrics.Add("failed", "invalid pat scopes / user lacks permissions");
                         return Unauthorized("PAT scopes are invalid or user lacks permissions");
                     }
 
                     if (auditResult.HasError<InvalidPatError>())
                     {
+                        run.Outcome = AuditOutcome.TokenRejected;
                         metrics.Add("failed", "invalid pat");
                         return Unauthorized("PAT is invalid");
                     }
 
                     if (auditResult.HasError<AdoThrottledError>(out var throttledErrors))
                     {
+                        run.Outcome = AuditOutcome.Throttled;
                         metrics.Add("failed", "azure devops throttled the audit");
 
                         // Tell the caller when to come back; without a hint from Azure DevOps, wait out a minute.
@@ -144,10 +165,12 @@ public class AuditController : ControllerBase
 
                     if (auditResult.HasError<AdoRequestTimedOutError>())
                     {
+                        run.Outcome = AuditOutcome.TimedOut;
                         metrics.Add("failed", "azure devops timed out");
                         return StatusCode(StatusCodes.Status504GatewayTimeout, "Azure DevOps did not answer in time");
                     }
 
+                    run.Outcome = AuditOutcome.Failed;
                     metrics.Add("failed", auditResult.ToString());
                     _logger.LogError("Error occurred during audit creation: {result}", auditResult);
 
@@ -161,21 +184,36 @@ public class AuditController : ControllerBase
                     .Add("createdAt", audit.Metadata.CreatedAuditAt.ToString(CultureInfo.InvariantCulture))
                     .Add("apisInUseFor", (audit.Metadata.FinishRequestAuditDataAt - audit.Metadata.StartRequestAuditDataAt).ToString());
 
+                run.Outcome = AuditOutcome.Succeeded;
+
                 return Ok(auditId);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                run.Outcome = AuditOutcome.Cancelled;
+                throw;
             }
             finally
             {
-                // Not awaited: the metrics are for us, and the user must neither wait for
-                // them nor see an error because of them. A failure ends up in the log.
-                _ = BackgroundMail.Send(
-                    () => _sendMailService.SendAuditMetricsMailAsync(
-                        _auditLogsMailOptions.Value.Sender,
-                        _auditLogsMailOptions.Value.Receiver,
-                        metrics),
-                    _logger,
-                    "audit metrics");
+                QueueAuditMetricsMail(metrics);
             }
         }).ConfigureAwait(false);
+    }
+
+    private void QueueAuditMetricsMail(AuditMetrics metrics)
+    {
+        var options = _auditLogsMailOptions.Value;
+        if (options.Enabled == false)
+        {
+            return;
+        }
+
+        // Not awaited: the metrics are for us, and the user must neither wait for them nor
+        // see an error because of them. A failure ends up in the log. A mail the queue has no
+        // room for is dropped, which the queue logs and counts.
+        _mailQueue.TryEnqueue(
+            MailKind.AuditMetrics,
+            () => _sendMailService.SendAuditMetricsMailAsync(options.Sender, options.Receiver, metrics));
     }
 
     [HttpGet("{auditId:guid}", Name = "GetAuditSummaries")]

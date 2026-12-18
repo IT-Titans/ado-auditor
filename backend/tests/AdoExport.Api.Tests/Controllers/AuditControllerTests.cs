@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 
 using AdoExport.Api.Tests.Controllers.Support;
+using AdoExport.Api.Tests.Telemetry;
 
 namespace AdoExport.Api.Tests.Controllers;
 
@@ -33,6 +34,8 @@ public class AuditControllerTests : ControllerTestBase
         var auditId = await response.Content.ReadFromJsonAsync<Guid>();
         auditId.Should().NotBeEmpty();
 
+        await Factory.FlushMailQueueAsync();
+
         // A finished audit reports its timings, and the organization because consent was given.
         Factory.Mail.Mails
             .Should()
@@ -51,6 +54,8 @@ public class AuditControllerTests : ControllerTestBase
         var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(organization, acceptedAnonymousAuditLogging: false));
 
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        await Factory.FlushMailQueueAsync();
+
         Factory.Mail.Mails
             .Where(mail => mail.Body.Contains(organization, StringComparison.Ordinal))
             .Should()
@@ -66,6 +71,8 @@ public class AuditControllerTests : ControllerTestBase
         var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(organization, acceptedAnonymousAuditLogging: true));
 
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        await Factory.FlushMailQueueAsync();
+
         Factory.Mail.Mails
             .Should()
             .ContainSingle(mail => mail.Body.Contains(organization, StringComparison.Ordinal))
@@ -163,6 +170,8 @@ public class AuditControllerTests : ControllerTestBase
         var response = await client.PostAsJsonAsync("/api/audit", ValidRequest("contoso-dev", acceptedAnonymousAuditLogging: true));
 
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        await Factory.FlushMailQueueAsync();
+
         Factory.Mail.Mails.Should().ContainSingle(mail => mail.Body.Contains("contoso-dev", StringComparison.Ordinal));
     }
 

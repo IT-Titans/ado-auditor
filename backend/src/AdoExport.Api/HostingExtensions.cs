@@ -14,6 +14,7 @@ using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
 using AdoExport.Api.Services.Notifications;
 using AdoExport.Api.Services.UserConsent;
+using AdoExport.Api.Telemetry;
 using AdoExport.Api.Versioning;
 using AdoExport.Auditing;
 using AdoExport.Client.AdoApi;
@@ -42,6 +43,8 @@ internal static class HostingExtensions
             .AddAuditor()
             .AddFeedback()
             .AddErrorReporting()
+            .AddMailQueue()
+            .AddTelemetry()
             .AddUserConsent()
             .AddPdfReports()
             .AddRateLimiting();
@@ -62,6 +65,17 @@ internal static class HostingExtensions
             .AddOptionsWithFluentValidation<AzureCommunicationServiceConfiguration>(AzureCommunicationServiceConfiguration.ConfigurationSectionName)
             .AddSingleton<IEmailClient, AzureCommunicationsEmailClient>()
             .AddSingleton<ISendMailService, AzureCommunicationsSendMailService>();
+
+        return builder;
+    }
+
+    private static WebApplicationBuilder AddMailQueue(this WebApplicationBuilder builder)
+    {
+        // One instance, seen as the queue the code puts mails into and as the hosted service
+        // that works the queue off and drains it when the host stops.
+        builder.Services.AddSingleton<MailQueue>();
+        builder.Services.AddSingleton<IMailQueue>(services => services.GetRequiredService<MailQueue>());
+        builder.Services.AddHostedService(services => services.GetRequiredService<MailQueue>());
 
         return builder;
     }

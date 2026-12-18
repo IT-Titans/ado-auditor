@@ -12,6 +12,8 @@ The browser opens automatically pointing to the Scalar api definition.
 
 The application answers on plain HTTP and never redirects to HTTPS. In the container, TLS ends at the hosting platform in front of it. The `https` launch profile therefore serves both of its addresses as they are.
 
+The backend sends no traces and metrics unless `TELEMETRY__EXPORTER` names an exporter. `TELEMETRY__EXPORTER=Console` prints them to the standard output, which is the quickest way to see what a change records; [Telemetry](../operations/telemetry.md) describes the signals. The audit metrics mail and the error report mail can be switched off with `AUDITLOGS__ENABLED=false` and `ERRORREPORTS__ENABLED=false`, and need no receiver then.
+
 ## Checks
 
 A pull request runs the tests of the solution and requires 90 % line coverage, in total and for each assembly (job `Backend` in [`ci.yml`](../../.github/workflows/ci.yml)). To run the tests on your machine, from the root of the repository:

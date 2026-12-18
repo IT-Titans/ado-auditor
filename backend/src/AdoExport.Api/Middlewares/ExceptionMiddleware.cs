@@ -2,6 +2,7 @@
 
 using AdoExport.Api.Configuration;
 using AdoExport.Api.Services.Notifications;
+using AdoExport.Api.Telemetry;
 
 using Microsoft.Extensions.Options;
 
@@ -13,15 +14,25 @@ public sealed class ExceptionMiddleware
 
     private readonly ILogger<ExceptionMiddleware> _logger;
 
+    private readonly IMailQueue _mailQueue;
+
+    private readonly AuditorTelemetry _telemetry;
+
     public ExceptionMiddleware(
         RequestDelegate next,
-        ILogger<ExceptionMiddleware> logger)
+        ILogger<ExceptionMiddleware> logger,
+        IMailQueue mailQueue,
+        AuditorTelemetry telemetry)
     {
         Guard.IsNotNull(next);
         Guard.IsNotNull(logger);
+        Guard.IsNotNull(mailQueue);
+        Guard.IsNotNull(telemetry);
 
         _next = next;
         _logger = logger;
+        _mailQueue = mailQueue;
+        _telemetry = telemetry;
     }
 
     public async Task InvokeAsync(HttpContext httpContext)
@@ -38,11 +49,14 @@ public sealed class ExceptionMiddleware
         {
             _logger.LogError(ex, "[{TraceId}] Got an unhandled error", httpContext.TraceIdentifier);
 
-            await HandleExceptionAsync(httpContext, ex, _logger).ConfigureAwait(false);
+            // First, so that it is counted even when writing the answer fails as well.
+            _telemetry.RecordUnhandledException(ex);
+
+            await HandleExceptionAsync(httpContext, ex).ConfigureAwait(false);
         }
     }
 
-    private static async Task HandleExceptionAsync(HttpContext context, Exception exception, ILogger logger)
+    private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
@@ -54,22 +68,24 @@ public sealed class ExceptionMiddleware
             Message = "Internal Server Error"
         }.ToString()).ConfigureAwait(false);
 
-        var sendMailOptions = context.RequestServices.GetRequiredService<IOptions<ErrorReportsMailConfiguration>>();
-        var sendMailService = context.RequestServices.GetRequiredService<ISendMailService>();
+        var sendMailOptions = context.RequestServices.GetRequiredService<IOptions<ErrorReportsMailConfiguration>>().Value;
+        if (sendMailOptions.Enabled == false)
+        {
+            return;
+        }
 
-        // Explicitly fire and forget. No need to block execution for this. A report that
-        // cannot be sent is logged, so the error it was about is not lost twice.
-        _ = BackgroundMail.Send(
-            () => sendMailService.SendErrorReportMailAsync(
-                sendMailOptions.Value.Sender,
-                sendMailOptions.Value.Receiver,
-                new ErrorReport()
-                {
-                    TraceId = context.TraceIdentifier,
-                    Message = exception.Message,
-                    StackTrace = exception.StackTrace,
-                }),
-            logger,
-            "error report");
+        var sendMailService = context.RequestServices.GetRequiredService<ISendMailService>();
+        var report = new ErrorReport()
+        {
+            TraceId = context.TraceIdentifier,
+            Message = exception.Message,
+            StackTrace = exception.StackTrace,
+        };
+
+        // Not awaited. No need to block execution for this. A report that cannot be sent is
+        // logged, so the error it was about is not lost twice.
+        _mailQueue.TryEnqueue(
+            MailKind.ErrorReport,
+            () => sendMailService.SendErrorReportMailAsync(sendMailOptions.Sender, sendMailOptions.Receiver, report));
     }
 }
