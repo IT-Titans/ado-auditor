@@ -55,6 +55,12 @@ FROM base AS final
 ARG ADOAUDITOR_BUILD_BRANCH=""
 ENV ADOAUDITOR__BUILDBRANCH=$ADOAUDITOR_BUILD_BRANCH
 
+# The commit the image is built from, reported by GET /api/version. Declared here and not
+# in the build stage, so a new commit does not invalidate the cached restore and build
+# layers. A local build leaves it empty, and the endpoint then reports no commit.
+ARG ADOAUDITOR_SOURCE_COMMIT=""
+ENV ADOAUDITOR__SOURCECOMMIT=$ADOAUDITOR_SOURCE_COMMIT
+
 WORKDIR /app
 COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "AdoExport.Api.dll"]

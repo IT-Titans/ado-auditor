@@ -14,6 +14,7 @@ using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
 using AdoExport.Api.Services.Notifications;
 using AdoExport.Api.Services.UserConsent;
+using AdoExport.Api.Versioning;
 using AdoExport.Auditing;
 using AdoExport.Client.AdoApi;
 using AdoExport.Client.AdoApi.Http;
@@ -32,6 +33,7 @@ internal static class HostingExtensions
         builder.Services.AddHttpClient();
 
         builder.Services.AddSingleton<IDateTimeService, DateTimeService>();
+        builder.Services.AddSingleton(services => BuildInfo.From(services.GetRequiredService<IConfiguration>()));
 
         builder
             .AddJsonSerializerOptions()

@@ -26,15 +26,19 @@ public sealed class RateLimitedApiFactory : WebApplicationFactory<Program>
 
     private readonly string? _trustedProxyKey;
 
+    private readonly string? _sourceCommit;
+
     /// <param name="mailPermitLimit">How many mail requests one client may send per window.</param>
     /// <param name="trustedProxyKey">
     /// The shared secret of the frontend server, or <c>null</c> to leave it unconfigured the
     /// way a deployment without the setting would be.
     /// </param>
-    public RateLimitedApiFactory(int mailPermitLimit, string? trustedProxyKey = null)
+    /// <param name="sourceCommit">The commit the image claims to be built from, or <c>null</c> for a build without one.</param>
+    public RateLimitedApiFactory(int mailPermitLimit, string? trustedProxyKey = null, string? sourceCommit = null)
     {
         _mailPermitLimit = mailPermitLimit;
         _trustedProxyKey = trustedProxyKey;
+        _sourceCommit = sourceCommit;
     }
 
     /// <summary>
@@ -73,6 +77,9 @@ public sealed class RateLimitedApiFactory : WebApplicationFactory<Program>
                 ["RateLimiting:GlobalPermitLimit"] = "300",
                 ["RateLimiting:QueueLimit"] = "0",
                 ["RateLimiting:TrustedProxyKey"] = _trustedProxyKey,
+
+                // What ADOAUDITOR__SOURCECOMMIT is in the image.
+                ["AdoAuditor:SourceCommit"] = _sourceCommit,
             });
         });
 

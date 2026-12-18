@@ -141,12 +141,14 @@ stages:
       # the only kind deployed to production, runs with the production settings kept in
       # backend/src/AdoExport.Api/appsettings.branch.main.json. For a pull request the
       # value is "merge", for which no file exists.
+      #
+      # It is also told the commit, which GET /api/version reports.
       - task: Docker@2
         inputs:
           command: build
           Dockerfile: backend/Dockerfile
           repository: $(repoBackend)
-          arguments: --build-arg ADOAUDITOR_BUILD_BRANCH=$(Build.SourceBranchName)
+          arguments: --build-arg ADOAUDITOR_BUILD_BRANCH=$(Build.SourceBranchName) --build-arg ADOAUDITOR_SOURCE_COMMIT=$(Build.SourceVersion)
           tags: |
             $(sha)
             $(tag)
@@ -172,12 +174,13 @@ stages:
     displayName: Frontend
     pool: { vmImage: 'ubuntu-latest' }
     steps:
-      # Build frontend
+      # Build frontend, told the commit that GET /api/version reports
       - task: Docker@2
         inputs:
           command: build
           Dockerfile: frontend/Dockerfile
           repository: $(repoFrontend)
+          arguments: --build-arg ADOAUDITOR_SOURCE_COMMIT=$(Build.SourceVersion)
           tags: |
             $(sha)
             $(tag)
