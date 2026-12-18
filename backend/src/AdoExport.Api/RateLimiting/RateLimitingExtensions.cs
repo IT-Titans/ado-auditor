@@ -28,7 +28,7 @@ public static class RateLimitingExtensions
             // The defaults trust loopback only, which excludes the App Service front end.
             // Clearing them accepts the header from the platform in front of us; nothing
             // else can reach the container.
-            options.KnownNetworks.Clear();
+            options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
         });
 

@@ -6,7 +6,16 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <WarningsAsErrors>$(WarningsAsErrors);CS8601;CS8602;CS8604</WarningsAsErrors>
+    <!-- A warning fails the build, so a new one cannot be merged unnoticed. This also covers
+         CS8601, CS8602 and CS8604, which were errors on their own before. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Report the IDE rules of the .editorconfig that are set to warning or error as part
+         of the build, not only in the editor. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- NuGet audit stays a warning: an advisory published today for a package we use must
+         not stop a build that ships an unrelated fix. Dependabot raises them as alerts.
+         NU1900 is the same case, the advisory data could not be fetched. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
 
   <PropertyGroup>

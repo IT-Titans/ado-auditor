@@ -10,7 +10,7 @@ public class GetAllGroupsResponseDto
     public int Count { get; set; }
 
     [JsonPropertyName("continuationToken")]
-    public string? ContinuationToken { get; set; }
+    public string ContinuationToken { get; set; }
 
     [JsonPropertyName("value")]
     public GroupDto[] Value { get; set; }

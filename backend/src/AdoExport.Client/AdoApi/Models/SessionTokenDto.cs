@@ -34,7 +34,7 @@ public class SessionTokenDto
     public string Scope { get; set; }
 
     [JsonPropertyName("targetAccounts")]
-    public List<string>? TargetAccounts { get; set; }
+    public List<string> TargetAccounts { get; set; }
 
     [JsonPropertyName("isValid")]
     public bool IsValid { get; set; }

@@ -18,7 +18,7 @@ public class UserDto
     public string SubjectKind { get; set; }
 
     [JsonPropertyName("metaType")]
-    public string? MetaType { get; set; }
+    public string MetaType { get; set; }
 
     [JsonPropertyName("directoryAlias")]
     public string DirectoryAlias { get; set; }
