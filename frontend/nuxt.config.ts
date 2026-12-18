@@ -60,6 +60,10 @@ export default defineNuxtConfig({
     redirectToUrl: '',
     public: {
       auditExpireTime: "",
+      // Whether the browser reports its errors to /api/client-errors. Off by default,
+      // because collecting reports from visitors is a decision of the operator.
+      // NUXT_PUBLIC_ERROR_REPORTING=true switches it on.
+      errorReporting: false,
     },
   },
   vite: {

@@ -43,6 +43,7 @@ export default defineConfig({
         "app/utils/**/*.ts",
         "app/middleware/**/*.ts",
         "app/lib/**/*.ts",
+        "app/plugins/**/*.ts",
         "app/components/form/*.vue",
         "server/**/*.ts",
       ],

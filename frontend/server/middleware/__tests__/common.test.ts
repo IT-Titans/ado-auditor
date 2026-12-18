@@ -35,4 +35,41 @@ describe("server access log middleware", () => {
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0]?.[0]).toMatch(/^\[.+\] GET \/api\/x 204 - \d+ms$/);
   });
+
+  function logLineFor(url: string | undefined, statusCode: number): string {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    let onFinish: () => void = () => {};
+    const res = {
+      statusCode,
+      on: vi.fn((_: string, cb: () => void) => {
+        onFinish = cb;
+      }),
+    };
+
+    handler({ node: { req: { method: "GET", url }, res } });
+    onFinish();
+
+    return String(log.mock.calls[0]?.[0]);
+  }
+
+  it.each([
+    ["/api/audit/3f2b8c1e-9a4d-4e57-b6c0-1d2e3f4a5b6c", "/api/audit/{id}"],
+    ["/api/reports?auditId=3f2b8c1e-9a4d-4e57-b6c0-1d2e3f4a5b6c", "/api/reports"],
+    [
+      "/audit/3f2b8c1e-9a4d-4e57-b6c0-1d2e3f4a5b6c/users/aad.OGE3ZjFl?tab=1",
+      "/audit/{id}/users/{id}",
+    ],
+    ["/docs/pat-generation", "/docs/pat-generation"],
+  ])("writes %s as %s, without the audit id, the user and the query", (url, written) => {
+    const line = logLineFor(url, 200);
+
+    expect(line).toContain(` GET ${written} 200 - `);
+    expect(line).not.toContain("3f2b8c1e");
+    expect(line).not.toContain("aad.");
+    expect(line).not.toContain("?");
+  });
+
+  it("writes a dash when the request has no address", () => {
+    expect(logLineFor(undefined, 400)).toContain(" GET - 400 - ");
+  });
 });

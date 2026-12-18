@@ -16,3 +16,8 @@ See all [release notes](./releases/index.md)
 ## Development
 
 See information about the [Development](./development/index.md)
+
+## Operations
+
+Where the errors of the frontend end up and what is written about them. See
+[Errors of the frontend](./operations/frontend-errors.md)

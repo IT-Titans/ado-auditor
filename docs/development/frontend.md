@@ -14,13 +14,15 @@ frontend/
     pages/ layouts/         routes and their frames
     components/             components, auto-imported
     composables/ utils/     auto-imported logic
+    plugins/                client plugins, among them the error reporting
     middleware/             route middleware
     assets/ constants/ lib/ types/
     app.vue  error.vue  app.config.ts
   server/                   runs in Nitro only
     api/                    routes that forward to the backend
-    middleware/  utils/
+    middleware/  utils/  plugins/
   shared/types/             types of the backend responses, auto-imported in app/ and server/
+  shared/utils/             what app/ and server/ both need at run time
   public/                   files served as they are
   nuxt.config.ts  vitest.config.ts
 ```
@@ -80,7 +82,7 @@ not, change the rule in `eslint.config.mjs` with a comment, instead of adding an
 
 `pnpm typecheck` checks `app/`, `server/` and `shared/` as separate TypeScript projects,
 each against its own environment. Coverage is measured over the logic in
-`app/composables`, `app/utils`, `app/middleware`, `app/lib` and `server`; below 90 % the
+`app/composables`, `app/utils`, `app/middleware`, `app/lib`, `app/plugins` and `server`; below 90 % the
 test run fails. The three forms in `app/components/form` are measured as well and have a
 threshold of their own, also 90 %. Other components are not measured: what they compute
 belongs in `app/utils` or `app/composables`, where the gate applies, and the component keeps
