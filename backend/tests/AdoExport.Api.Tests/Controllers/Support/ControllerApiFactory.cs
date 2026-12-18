@@ -45,6 +45,12 @@ public sealed class ControllerApiFactory : WebApplicationFactory<Program>
 
     public const string OrganizationUnexpectedFailure = "broken-org";
 
+    public const string OrganizationTimedOut = "timeout-org";
+
+    public const string OrganizationThrottled = "throttled-org";
+
+    public const string OrganizationThrottledWithoutHint = "throttled-without-hint-org";
+
     /// <summary>E-mail address for which storing consent fails.</summary>
     public const string EmailConsentFails = "consent-fails@example.com";
 
@@ -194,6 +200,9 @@ public sealed class ControllerApiFactory : WebApplicationFactory<Program>
                 OrganizationNotFound => Result.Fail(new OrganizationNotFoundError()),
                 OrganizationInsufficientRights => Result.Fail(new InsufficientRightsError()),
                 OrganizationInvalidPat => Result.Fail(new InvalidPatError()),
+                OrganizationTimedOut => Result.Fail(new AdoRequestTimedOutError()),
+                OrganizationThrottled => Result.Fail(new AdoThrottledError(TimeSpan.FromSeconds(41.2), "throttled")),
+                OrganizationThrottledWithoutHint => Result.Fail(new AdoThrottledError(null, "throttled")),
                 _ => Result.Fail("unexpected failure"),
             };
         }

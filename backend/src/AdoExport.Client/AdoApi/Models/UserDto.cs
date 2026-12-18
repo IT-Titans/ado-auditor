@@ -1,7 +1,5 @@
 ﻿using System.Text.Json.Serialization;
 
-using AdoExport.Client.AdoApi.Helpers;
-
 #nullable disable
 
 namespace AdoExport.Client.AdoApi.Models;
@@ -51,7 +49,4 @@ public class UserDto
 
     [JsonPropertyName("descriptor")]
     public string Descriptor { get; set; }
-
-    [JsonPropertyName("decodedDescriptor")]
-    public string DecodedDescriptor => Descriptor.DecodeDescriptor().Payload;
 }

@@ -3,6 +3,7 @@
 Get notes about all releases.
 
 - [vNext](vnext.md)
+- [v1.6.0](v1.6.0.md)
 - [v1.5.7](v1.5.7.md)
 - [v1.5.6](v1.5.6.md)
 - [v1.5.5](v1.5.5.md)

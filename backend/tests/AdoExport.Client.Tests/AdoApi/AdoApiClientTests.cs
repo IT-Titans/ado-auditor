@@ -17,15 +17,19 @@ public class AdoApiClientTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
 
+    private static readonly string[] TokenMaterialProperties = ["token", "alternateToken", "publicData", "claims"];
+
     [Test]
     public void Constructor_rejects_null_dependencies()
     {
         var factory = Mock.Of<IHttpClientFactory>();
         var config = Mock.Of<IClientConfigProvider>();
 
-        FluentActions.Invoking(() => new AdoApiClient(null!, factory, config)).Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new AdoApiClient(NullLogger<AdoApiClient>.Instance, null!, config)).Should().Throw<ArgumentNullException>();
-        FluentActions.Invoking(() => new AdoApiClient(NullLogger<AdoApiClient>.Instance, factory, null!)).Should().Throw<ArgumentNullException>();
+        var options = Microsoft.Extensions.Options.Options.Create(new AdoApiConfiguration());
+
+        FluentActions.Invoking(() => new AdoApiClient(null!, factory, config, options)).Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => new AdoApiClient(NullLogger<AdoApiClient>.Instance, null!, config, options)).Should().Throw<ArgumentNullException>();
+        FluentActions.Invoking(() => new AdoApiClient(NullLogger<AdoApiClient>.Instance, factory, null!, options)).Should().Throw<ArgumentNullException>();
     }
 
     // ---- request construction -------------------------------------------------------------
@@ -221,6 +225,68 @@ public class AdoApiClientTests
         tokens[0].TargetAccounts.Should().Equal("acc-1");
         tokens[1].IsPublic.Should().BeTrue();
         tokens[1].IsValid.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task GetSessionTokenDetails_reads_a_response_with_token_material_but_does_not_keep_it()
+    {
+        const string json = """
+            {"count":1,"value":[{
+              "clientId":"client-1","accessId":"access-1","authorizationId":"auth-1","hostAuthorizationId":"host-1",
+              "userId":"user-1","validFrom":"2026-01-01T00:00:00Z","validTo":"2027-01-01T00:00:00Z",
+              "displayName":"ci-pipeline","scope":"vso.code","targetAccounts":["acc-1"],
+              "token":"MARKER-TOKEN-7f3a","alternateToken":{"value":"MARKER-ALTERNATE-9c1d"},
+              "isValid":true,"isPublic":false,
+              "publicData":{"k":"MARKER-PUBLICDATA-2b8e"},"source":null,
+              "claims":["MARKER-CLAIMS-4d6f"]}]}
+            """;
+        var ada = new UserDto { Descriptor = "aad.ada" };
+
+        var result = await Create(StubHttpMessageHandler.Json(json)).GetSessionTokenDetailsForPersonalAccessTokenAsync([ada], null, Ct);
+
+        result.Should().ContainSingle();
+        var token = result[0].SessionToken;
+        token.ClientId.Should().Be("client-1");
+        token.DisplayName.Should().Be("ci-pipeline");
+        token.Scope.Should().Be("vso.code");
+        token.ValidTo.Should().Be("2027-01-01T00:00:00Z");
+        token.TargetAccounts.Should().Equal("acc-1");
+        token.IsValid.Should().BeTrue();
+
+        // The audit data stays in the memory of the process as this object graph, so it is also written out
+        // the way a serialiser would see it and searched for the markers and the property names.
+        var auditData = new RawAuditData
+        {
+            UserGroupMemberships = new Dictionary<string, GroupDto[]>(),
+            AllUsers = [ada],
+            UsersWithProjectEntitlements = [],
+            PrivateSessionTokenDetailsWithUser = result,
+            PublicSessionTokenDetailsWithUser = [],
+        };
+        var serialised = JsonSerializer.Serialize(auditData);
+
+        serialised.Should().Contain("ci-pipeline");
+        serialised.Should().NotContain("MARKER-");
+        foreach (var name in TokenMaterialProperties)
+        {
+            serialised.Should().NotContainEquivalentOf($"\"{name}\"");
+        }
+    }
+
+    [Test]
+    public void Session_token_types_have_no_member_that_could_hold_token_material()
+    {
+        Type[] types = [typeof(SessionTokenDto), typeof(SessionTokenWithUser), typeof(GetSessionTokenDetailsForPersonalAccessTokenResponseDto)];
+
+        var properties = types.SelectMany(t => t.GetProperties()).ToArray();
+
+        properties.Select(p => p.Name.ToLowerInvariant())
+            .Should().NotContain(TokenMaterialProperties.Select(n => n.ToLowerInvariant()));
+        properties.SelectMany(p => p.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute), false))
+            .Cast<System.Text.Json.Serialization.JsonPropertyNameAttribute>()
+            .Select(a => a.Name)
+            .Should().NotContain(TokenMaterialProperties);
+        properties.Should().NotContain(p => p.IsDefined(typeof(System.Text.Json.Serialization.JsonExtensionDataAttribute), false));
     }
 
     [Test]
@@ -583,11 +649,322 @@ public class AdoApiClientTests
     }
 
     [Test]
-    public async Task Non_json_body_with_success_status_throws_JsonException()
+    public async Task Non_json_body_with_success_status_throws_NonJsonResponseException()
     {
         // What Azure DevOps sends for an unauthenticated call when the sign-in redirect is not suppressed.
         var sut = Create(StubHttpMessageHandler.Json("<html>Sign in</html>", HttpStatusCode.NonAuthoritativeInformation));
 
-        await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<JsonException>();
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<NonJsonResponseException>()).Which;
+
+        exception.StatusCode.Should().Be(HttpStatusCode.NonAuthoritativeInformation);
+        exception.Message.Should().NotContain("Sign in", "the body must not reach a log");
+    }
+
+    [TestCase("text/html", "<html>Sign in</html>")]
+    [TestCase("text/plain", "{\"value\":[]}")]
+    [TestCase("application/xml", "<a/>")]
+    [TestCase("application/json", "  \r\n<!DOCTYPE html><html></html>")]
+    public async Task Answers_that_are_not_json_are_told_apart_by_content_type_and_by_markup(string mediaType, string body)
+    {
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, Encoding.UTF8, mediaType),
+        });
+        var sut = Create(handler);
+
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllGroupsAsync(Ct)).Should().ThrowAsync<NonJsonResponseException>()).Which;
+
+        exception.MediaType.Should().Be(mediaType);
+    }
+
+    [TestCase("application/json")]
+    [TestCase("APPLICATION/JSON")]
+    [TestCase("application/vnd.example+json")]
+    [TestCase(null)]
+    public async Task Json_answers_pass_whatever_the_casing_or_the_suffix_of_the_content_type(string? mediaType)
+    {
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = mediaType is null
+                ? new ByteArrayContent(Encoding.UTF8.GetBytes("""{"count":0,"value":[]}"""))
+                : new StringContent("""{"count":0,"value":[]}""", Encoding.UTF8, mediaType),
+        });
+        var sut = Create(handler);
+
+        var groups = await sut.GetAllGroupsAsync(Ct);
+
+        groups.Should().BeEmpty();
+    }
+
+    // ---- throttling -------------------------------------------------------------------------------
+
+    private static HttpResponseMessage Throttled(int? retryAfterSeconds = null)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        if (retryAfterSeconds is not null)
+        {
+            response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(retryAfterSeconds.Value));
+        }
+
+        return response;
+    }
+
+    [Test]
+    public async Task A_429_followed_by_a_200_succeeds_through_the_retry_handler()
+    {
+        var calls = 0;
+        var handler = new StubHttpMessageHandler(_ => Interlocked.Increment(ref calls) == 1
+            ? Throttled(retryAfterSeconds: 2)
+            : StubHttpMessageHandler.JsonResponse($$"""{"count":1,"value":[{{UserJson("aad.one")}}]}"""));
+        var waits = new List<TimeSpan>();
+        var sut = CreateWithRetries(handler, delay: (wait, _) =>
+        {
+            waits.Add(wait);
+            return Task.CompletedTask;
+        });
+
+        var users = await sut.GetAllUsersAsync(Ct);
+
+        users.Select(u => u.Descriptor).Should().Equal("aad.one");
+        handler.Requests.Should().HaveCount(2);
+        waits.Should().Equal(TimeSpan.FromSeconds(2));
+        handler.Requests.Select(r => r.AuthParameter).Distinct().Should().ContainSingle("the retry carries the credentials again");
+    }
+
+    [Test]
+    public async Task A_lasting_429_is_thrown_with_the_wait_Azure_DevOps_named()
+    {
+        var handler = new StubHttpMessageHandler(_ => Throttled(retryAfterSeconds: 7));
+        var sut = CreateWithRetries(handler, new AdoApiConfiguration { MaxRetries = 2 });
+
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<AdoThrottledException>()).Which;
+
+        exception.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        exception.RetryAfter.Should().Be(TimeSpan.FromSeconds(7));
+        handler.Requests.Should().HaveCount(3);
+    }
+
+    [Test]
+    public async Task A_429_without_Retry_After_is_thrown_without_a_wait()
+    {
+        var sut = Create(StubHttpMessageHandler.Status(HttpStatusCode.TooManyRequests));
+
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllUsersAsync(Ct)).Should().ThrowAsync<AdoThrottledException>()).Which;
+
+        exception.RetryAfter.Should().BeNull();
+    }
+
+    [Test]
+    public async Task A_429_does_not_end_a_parallel_fan_out_when_the_retry_succeeds()
+    {
+        var throttledOnce = new HashSet<string>();
+        var handler = new StubHttpMessageHandler(r =>
+        {
+            var id = r.Url[(r.Url.LastIndexOf('/') + 1)..r.Url.IndexOf('?')];
+            lock (throttledOnce)
+            {
+                if (throttledOnce.Add(id))
+                {
+                    return Throttled(retryAfterSeconds: 1);
+                }
+            }
+
+            return StubHttpMessageHandler.JsonResponse($$"""{"id":"{{id}}"}""");
+        });
+        var sut = CreateWithRetries(handler);
+
+        var result = await sut.GetUserEntitlementsByUserIdsAsync(["a", "b", "c", "d"], Ct);
+
+        result.Select(e => e.Id).Should().BeEquivalentTo(["a", "b", "c", "d"]);
+    }
+
+    // ---- cancellation -----------------------------------------------------------------------------
+
+    private static readonly UserDto[] SomeUsers = [new() { Descriptor = "aad.ada" }, new() { Descriptor = "aad.bob" }];
+
+    private static readonly GroupDto[] SomeGroups = [new() { Descriptor = "vssgp.admins", PrincipalName = AdminsPrincipalName }];
+
+    private static IEnumerable<TestCaseData> CancellableCalls()
+    {
+        yield return Call("GetUserEntitlementsByUserId", (sut, ct) => sut.GetUserEntitlementsByUserIdAsync("a", ct));
+        yield return Call("GetUserEntitlementsByUserIds", (sut, ct) => sut.GetUserEntitlementsByUserIdsAsync(["a", "b"], ct));
+        yield return Call("GetAllUsers", (sut, ct) => sut.GetAllUsersAsync(ct));
+        yield return Call("GetAllGroups", (sut, ct) => sut.GetAllGroupsAsync(ct));
+        yield return Call("GetSessionTokenDetails", (sut, ct) => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync("aad.x", null, ct));
+        yield return Call("GetSessionTokenDetailsForUsers", (sut, ct) => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync(SomeUsers, null, ct));
+        yield return Call("SearchUserEntitlements", (sut, ct) => sut.SearchUserEntitlementsAsync(ct));
+        yield return Call("GetMemberships", (sut, ct) => sut.GetMembershipsAsync("aad.x", ct));
+        yield return Call("MatchUsersWithGroupMemberships", (sut, ct) => sut.MatchUsersWithGroupMembershipsAsync(SomeUsers, SomeGroups, ct));
+        yield return Call("GetOrganizationAdministratorDescriptors", (sut, ct) => sut.GetOrganizationAdministratorDescriptorsAsync(SomeGroups, ct));
+
+        static TestCaseData Call(string name, Func<AdoApiClient, CancellationToken, Task> call)
+            => new TestCaseData(call).SetName($"A_cancelled_token_ends_the_running_request({name})");
+    }
+
+
+    // Only the loops check the token themselves. A single request leaves that to the HTTP handler, which a stub does not do.
+    private static IEnumerable<TestCaseData> FanOutCancellableCalls()
+    {
+        yield return Call("GetUserEntitlementsByUserIds", (sut, ct) => sut.GetUserEntitlementsByUserIdsAsync(["a", "b"], ct));
+        yield return Call("GetSessionTokenDetailsForUsers", (sut, ct) => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync(SomeUsers, null, ct));
+        yield return Call("MatchUsersWithGroupMemberships", (sut, ct) => sut.MatchUsersWithGroupMembershipsAsync(SomeUsers, SomeGroups, ct));
+
+        static TestCaseData Call(string name, Func<AdoApiClient, CancellationToken, Task> call)
+            => new TestCaseData(call).SetName($"A_token_that_is_cancelled_beforehand_sends_nothing({name})");
+    }
+    [TestCaseSource(nameof(CancellableCalls))]
+    public async Task A_cancelled_token_ends_the_running_request(Func<AdoApiClient, CancellationToken, Task> call)
+    {
+        using var cts = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new DelegateHandler(async (_, token) =>
+        {
+            started.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            catch (OperationCanceledException)
+            {
+                observed.TrySetResult(true);
+                throw;
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+        var sut = Create(handler);
+
+        var running = call(sut, cts.Token);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cts.CancelAsync();
+
+        await FluentActions.Awaiting(() => running).Should().ThrowAsync<OperationCanceledException>();
+        (await observed.Task.WaitAsync(TimeSpan.FromSeconds(10))).Should().BeTrue("the token has to reach HttpClient.GetAsync");
+    }
+
+    [TestCaseSource(nameof(FanOutCancellableCalls))]
+    public async Task A_token_that_is_cancelled_beforehand_sends_nothing(Func<AdoApiClient, CancellationToken, Task> call)
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var handler = StubHttpMessageHandler.Json("""{"count":0,"value":[]}""");
+
+        await FluentActions.Awaiting(() => call(Create(handler), cts.Token)).Should().ThrowAsync<OperationCanceledException>();
+
+        handler.Requests.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task Cancelling_in_the_middle_of_a_fan_out_stops_sending_requests()
+    {
+        using var cts = new CancellationTokenSource();
+        var users = Enumerable.Range(0, 50).Select(i => new UserDto { Descriptor = $"aad.u{i}" }).ToArray();
+        var handler = new StubHttpMessageHandler(_ =>
+        {
+            cts.Cancel();
+            return StubHttpMessageHandler.JsonResponse("""{"value":[]}""");
+        });
+        var sut = Create(handler, configuration: new AdoApiConfiguration { MaxDegreeOfParallelism = 2 });
+
+        await FluentActions.Awaiting(() => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync(users, null, cts.Token))
+            .Should().ThrowAsync<OperationCanceledException>();
+
+        handler.Requests.Count.Should().BeLessThan(users.Length, "the audited organization must not keep receiving requests");
+    }
+
+    [Test]
+    public async Task Cancelling_while_the_retry_handler_waits_ends_the_call_without_another_request()
+    {
+        using var cts = new CancellationTokenSource();
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handler = new StubHttpMessageHandler(_ => Throttled(retryAfterSeconds: 1));
+        var sut = CreateWithRetries(handler, delay: (_, token) =>
+        {
+            waiting.SetResult();
+            return Task.Delay(Timeout.Infinite, token);
+        });
+
+        var running = sut.GetAllUsersAsync(cts.Token);
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cts.CancelAsync();
+
+        await FluentActions.Awaiting(() => running).Should().ThrowAsync<OperationCanceledException>();
+        handler.Requests.Should().ContainSingle();
+    }
+
+    [Test]
+    public async Task A_timeout_of_the_http_client_stays_distinguishable_from_a_cancellation_by_the_caller()
+    {
+        using var handler = new DelegateHandler((_, _) => throw new TaskCanceledException("timeout", new TimeoutException()));
+        var sut = Create(handler);
+        using var cts = new CancellationTokenSource();
+
+        var exception = (await FluentActions.Awaiting(() => sut.GetAllUsersAsync(cts.Token)).Should().ThrowAsync<OperationCanceledException>()).Which;
+
+        cts.IsCancellationRequested.Should().BeFalse();
+        exception.InnerException.Should().BeOfType<TimeoutException>();
+    }
+
+    // ---- concurrency ------------------------------------------------------------------------------
+
+    private static IEnumerable<TestCaseData> FanOuts()
+    {
+        yield return FanOut("GetUserEntitlementsByUserIds", (sut, ids, ct) => sut.GetUserEntitlementsByUserIdsAsync(ids, ct), url => url.Contains("/userentitlements/", StringComparison.Ordinal)
+            ? """{"id":"x"}"""
+            : "{}");
+        yield return FanOut("GetSessionTokenDetailsForUsers", (sut, ids, ct) => sut.GetSessionTokenDetailsForPersonalAccessTokenAsync(ids.Select(id => new UserDto { Descriptor = id }).ToArray(), null, ct), _ => """{"value":[]}""");
+        yield return FanOut("MatchUsersWithGroupMemberships", (sut, ids, ct) => sut.MatchUsersWithGroupMembershipsAsync(ids.Select(id => new UserDto { Descriptor = id }).ToArray(), [], ct), _ => """{"value":[]}""");
+
+        static TestCaseData FanOut(string name, Func<AdoApiClient, string[], CancellationToken, Task> call, Func<string, string> body)
+            => new TestCaseData(call, body).SetName($"No_more_requests_are_in_flight_than_configured({name})");
+    }
+
+    [TestCaseSource(nameof(FanOuts))]
+    public async Task No_more_requests_are_in_flight_than_configured(Func<AdoApiClient, string[], CancellationToken, Task> call, Func<string, string> body)
+    {
+        const int limit = 3;
+        var probe = new ConcurrencyProbe(saturation: limit);
+        var handler = new DelegateHandler(async (request, _) =>
+        {
+            await probe.EnterAsync();
+            return StubHttpMessageHandler.JsonResponse(body(request.RequestUri!.ToString()));
+        });
+        var sut = Create(handler, configuration: new AdoApiConfiguration { MaxDegreeOfParallelism = limit });
+        var ids = Enumerable.Range(0, 24).Select(i => $"aad.u{i}").ToArray();
+
+        await call(sut, ids, Ct);
+
+        probe.Saturated.Should().BeTrue("the configured number of requests should really run side by side");
+        probe.Peak.Should().Be(limit);
+    }
+
+    [Test]
+    public async Task The_degree_of_parallelism_follows_the_configuration()
+    {
+        var probe = new ConcurrencyProbe(saturation: 1);
+        var handler = new DelegateHandler(async (_, _) =>
+        {
+            await probe.EnterAsync();
+            return StubHttpMessageHandler.JsonResponse("""{"value":[]}""");
+        });
+        var sut = Create(handler, configuration: new AdoApiConfiguration { MaxDegreeOfParallelism = 1 });
+        var users = Enumerable.Range(0, 8).Select(i => new UserDto { Descriptor = $"aad.u{i}" }).ToArray();
+
+        await sut.GetSessionTokenDetailsForPersonalAccessTokenAsync(users, null, Ct);
+
+        probe.Peak.Should().Be(1);
+    }
+
+    [Test]
+    public void The_default_degree_of_parallelism_is_small_but_not_one()
+    {
+        new AdoApiConfiguration().MaxDegreeOfParallelism.Should().BeInRange(2, 8);
+    }
+
+    private sealed class DelegateHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => responder(request, cancellationToken);
     }
 }

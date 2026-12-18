@@ -35,7 +35,8 @@ const faqSections = ref<AccordionItem[]>([
       <template #organisation>
         <p class="prose max-w-none mb-4">
           <strong>Organization</strong> is the name of your Azure DevOps organization.<br />
-          You use it when you connect to the Azure DevOps services, e.g.: <strong>https://dev.azure.com/{YOUR-ORGANIZATION}</strong>
+          You use it when you connect to the Azure DevOps services, e.g.: <strong>https://dev.azure.com/{YOUR-ORGANIZATION}</strong><br>
+          It can contain the letters A-Z, digits and hyphens, and has to start and end with a letter or digit.
         </p>
       </template>
       <template #pat>

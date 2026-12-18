@@ -112,6 +112,68 @@ public class AuditControllerTests : ControllerTestBase
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [TestCase("a/b")]
+    [TestCase("a b")]
+    [TestCase("-a")]
+    [TestCase("a-")]
+    [TestCase("contosä")]
+    [TestCase("contoso\u0663")]
+    [TestCase("contoso\n")]
+    [TestCase("a?b#c")]
+    [TestCase("..")]
+    public async Task StartAudit_WithAnOrganizationNameAzureDevOpsDoesNotAllow_ReturnsBadRequestAndStartsNoAudit(string organization)
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(organization));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("letters A-Z, digits and hyphens");
+    }
+
+    [Test]
+    public async Task StartAudit_WithAnOrganizationNameOf50Characters_ReturnsBadRequest()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(new string('a', 50)));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task StartAudit_WithAnOrganizationNameOf49Characters_IsNotRejectedAsInvalid()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(new string('a', 49)));
+
+        response.StatusCode.Should().NotBe(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task StartAudit_WithoutAnOrganization_ReturnsBadRequest()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", new { pat = "a-pat", email = "someone@example.com", acceptedDataPolicy = true, acceptedAnonymousAuditLogging = false });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task StartAudit_WithAHyphenatedOrganizationName_IsPassedOnToTheAudit()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        // The stand-in audit service fails every organization except the named ones, so the
+        // answer shows that the request got past the validation and reached the audit.
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest("contoso-dev", acceptedAnonymousAuditLogging: true));
+
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        Factory.Mail.Mails.Should().ContainSingle(mail => mail.Body.Contains("contoso-dev", StringComparison.Ordinal));
+    }
+
     [Test]
     public async Task StartAudit_WithInvalidEmail_ReturnsBadRequest()
     {
@@ -164,6 +226,40 @@ public class AuditControllerTests : ControllerTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await response.Content.ReadAsStringAsync()).Should().Contain("PAT is invalid");
+    }
+
+    [Test]
+    public async Task StartAudit_WhenAzureDevOpsTimesOut_ReturnsGatewayTimeout()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationTimedOut));
+
+        response.StatusCode.Should().Be(HttpStatusCode.GatewayTimeout);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Azure DevOps did not answer in time");
+    }
+
+    [Test]
+    public async Task StartAudit_WhenAzureDevOpsKeepsThrottling_ReturnsServiceUnavailableWithTheWaitRoundedUp()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationThrottled));
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromSeconds(42));
+        (await response.Content.ReadAsStringAsync()).Should().Contain("try again later");
+    }
+
+    [Test]
+    public async Task StartAudit_WhenAzureDevOpsThrottlesWithoutSayingForHowLong_OffersAMinute()
+    {
+        using var client = Factory.CreateUniqueClient();
+
+        var response = await client.PostAsJsonAsync("/api/audit", ValidRequest(ControllerApiFactory.OrganizationThrottledWithoutHint));
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        response.Headers.RetryAfter!.Delta.Should().Be(TimeSpan.FromMinutes(1));
     }
 
     [Test]

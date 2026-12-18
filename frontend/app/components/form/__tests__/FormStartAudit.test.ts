@@ -44,6 +44,52 @@ describe("FormStartAudit after hydration", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each(["a/b", "a b", "-a", "a-", "contosä", "a".repeat(50)])(
+    "does not submit the organization name %j and names the allowed characters",
+    async (name) => {
+      const wrapper = await mountForm();
+      const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+      await org.setValue(name);
+      await pat.setValue("secret-token");
+      await email.setValue("a@b.de");
+      await wrapper.find('button[role="checkbox"]').trigger("click");
+      await wrapper.find("form").trigger("submit");
+
+      await vi.waitFor(() => expect(wrapper.text()).toContain("letters A-Z, digits and hyphens"));
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("posts the organization name contoso-dev unchanged", async () => {
+    fetchMock.mockResolvedValue({ data: { id: "abc" } });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso-dev");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(options.body)).toMatchObject({ organization: "contoso-dev" });
+  });
+
+  it("posts a name entered with spaces around it without them", async () => {
+    fetchMock.mockResolvedValue({ data: { id: "abc" } });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("  contoso-dev ");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(options.body)).toMatchObject({ organization: "contoso-dev" });
+  });
+
   it("posts a valid form as json and opens the audit", async () => {
     fetchMock.mockResolvedValue({ data: { id: "abc" } });
     const wrapper = await mountForm();
@@ -99,5 +145,55 @@ describe("FormStartAudit after hydration", () => {
     await wrapper.find("form").trigger("submit");
 
     await vi.waitFor(() => expect(wrapper.text()).toContain("Invalid Organization Name or PAT."));
+  });
+
+  it("says that Azure DevOps did not answer in time for a 504", async () => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 504 } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps did not answer in time."));
+  });
+
+  it.each([
+    ["42", "Please try again in 42 seconds."],
+    ["Fri, 18 Dec 2026 08:00:00 GMT", "Please try again in a minute."],
+  ])("says that Azure DevOps is limiting the requests for a 503 with Retry-After %j", async (retryAfter, expected) => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 503, headers: new Headers({ "retry-after": retryAfter }) } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps is limiting the requests"));
+    expect(wrapper.text()).toContain(expected);
+  });
+
+  it("keeps the generic message for a 503 without Retry-After", async () => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 503, headers: new Headers() } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("An unknown error has occurred."));
+    expect(wrapper.text()).not.toContain("Azure DevOps is limiting");
   });
 });

@@ -4,7 +4,13 @@ import * as v from "valibot";
 import type {NuxtError} from "#app";
 
 const loginSchema = v.object({
-  organization: v.pipe(v.string(), v.nonEmpty("Organization Name is required.")),
+  organization: v.pipe(
+    v.string(),
+    // A name copied from a URL or a document often comes with a space around it.
+    v.trim(),
+    v.nonEmpty("Organization Name is required."),
+    v.regex(ORGANIZATION_NAME_PATTERN, ORGANIZATION_NAME_MESSAGE)
+  ),
   pat: v.pipe(v.string(), v.nonEmpty("Personal Access Token is required.")),
   email: v.pipe(v.string(), v.email("Email Address has a wrong format."),
       v.maxLength(
@@ -52,6 +58,21 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
             statusCode: 401,
             statusMessage: "Invalid Organization Name or PAT."
           })
+        } else if (response.status === 504) {
+          throw createError({
+            statusCode: 504,
+            statusMessage: "Azure DevOps did not answer in time. Please start the audit again.",
+          });
+        } else if (response.status === 503 && response.headers.get("retry-after")) {
+          // The backend answers 503 with Retry-After when Azure DevOps kept throttling the
+          // audit. A 503 without the header comes from somewhere else and keeps the
+          // generic message.
+          const seconds = Number(response.headers.get("retry-after"));
+          const wait = Number.isFinite(seconds) && seconds > 0 ? `${Math.ceil(seconds)} seconds` : "a minute";
+          throw createError({
+            statusCode: 503,
+            statusMessage: `Azure DevOps is limiting the requests for this organization at the moment. Please try again in ${wait}.`,
+          });
         } else if (response.status === 500) {
           throw createError({
             statusCode: response.status,
@@ -96,7 +117,7 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
     </UAlert>
     <ClientOnly>
     <UForm :schema="loginSchema" :state class="grid grid-cols-1 md:grid-cols-2 gap-6 w-5/6"  @submit="onSubmit">
-      <UFormField name="organization" required size="xl">
+      <UFormField name="organization" required size="xl" help="Letters A-Z, digits and hyphens, for example contoso-dev.">
         <template #label>
           Organization Name
           <UTooltip text="The organization name is the unique identifier for your Azure DevOps Instance">
