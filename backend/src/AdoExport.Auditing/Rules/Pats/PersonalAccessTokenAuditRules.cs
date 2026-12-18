@@ -1,17 +1,16 @@
-﻿using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Pats;
 
-public class PersonalAccessTokenAuditRules : AuditRules<SessionTokenDto>
+public class PersonalAccessTokenAuditRules : AuditRules<AccessToken>
 {
-    public PersonalAccessTokenAuditRules(RawAuditData rawAuditData)
+    public PersonalAccessTokenAuditRules(OrganizationSnapshot snapshot)
     {
         Rules =
         [
-            new PersonalAccessTokenExpiryAuditRule(rawAuditData),
-            new PersonalAccessTokenScopesAuditRule(rawAuditData),
-            new PersonalAccessTokenValidForAllOrganizationsAuditRule(rawAuditData),
+            new PersonalAccessTokenExpiryAuditRule(snapshot),
+            new PersonalAccessTokenScopesAuditRule(snapshot),
+            new PersonalAccessTokenValidForAllOrganizationsAuditRule(snapshot),
         ];
     }
 

@@ -1,21 +1,20 @@
-﻿using AdoExport.Auditing.Rules.SshKeys.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.SshKeys.Reasons;
 
 namespace AdoExport.Auditing.Rules.SshKeys;
 
 public class SshKeyValidForAllOrganizationsAuditRule : AuditRule, ISshKeyAuditRule
 {
-    public SshKeyValidForAllOrganizationsAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public SshKeyValidForAllOrganizationsAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
-    public RuleResult Audit(SessionTokenDto auditee)
+    public RuleResult Audit(AccessToken auditee)
     {
         Guard.IsNotNull(auditee);
 
-        if (auditee.TargetAccounts is null || auditee.TargetAccounts.Count == 0)
+        if (auditee.TargetAccountCount == 0)
         {
             return new RuleResult()
             {
@@ -23,7 +22,7 @@ public class SshKeyValidForAllOrganizationsAuditRule : AuditRule, ISshKeyAuditRu
             };
         }
 
-        if (auditee.TargetAccounts.Count > 1)
+        if (auditee.TargetAccountCount > 1)
         {
             return new RuleResult()
             {

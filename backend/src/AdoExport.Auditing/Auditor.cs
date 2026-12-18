@@ -1,7 +1,7 @@
-﻿using AdoExport.Auditing.Rules.Pats;
+using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.Pats;
 using AdoExport.Auditing.Rules.SshKeys;
 using AdoExport.Auditing.Rules.Users;
-using AdoExport.Client.AdoApi.Models;
 using AdoExport.Common.Services;
 
 using FluentResults;
@@ -30,21 +30,23 @@ public class Auditor : IAuditor
 
         var patAuditRules = new PersonalAccessTokenAuditRules(data);
         var patResults = data
-            .PrivateSessionTokenDetailsWithUser
-            .Select(tokenDetails => patAuditRules.Audit(tokenDetails.SessionToken))
+            .Tokens
+            .Where(token => token.Kind == AccessTokenKind.PersonalAccessToken)
+            .Select(token => patAuditRules.Audit(token))
             .ToArray();
 
         var sshKeysAuditRules = new SshKeysAuditRules(data);
         var sshKeysResults = data
-            .PublicSessionTokenDetailsWithUser
-            .Select(tokenDetails => sshKeysAuditRules.Audit(tokenDetails.SessionToken))
+            .Tokens
+            .Where(token => token.Kind == AccessTokenKind.SshKey)
+            .Select(token => sshKeysAuditRules.Audit(token))
             .ToArray();
 
         var userAuditRules = new UserAuditRules(data);
         var userResults = data
-            .AllUsers
-            .Where(user => user.IsRealUserType())
-            .Select(token => userAuditRules.Audit(token))
+            .Users
+            .Where(user => user.IsRealUser)
+            .Select(user => userAuditRules.Audit(user))
             .ToArray();
 
         createAuditData.Metadata.FinishCalculatingAuditAt = _dateTimeService.UtcNow();

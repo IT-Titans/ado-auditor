@@ -203,7 +203,7 @@ public sealed class AuditorTelemetry
 
             // Only what is the service's own failure marks the span. A wrong token or an
             // unknown organisation is the user's input, and a cancel is the user's decision.
-            if (Outcome is AuditOutcome.Failed or AuditOutcome.TimedOut or AuditOutcome.Throttled)
+            if (Outcome is AuditOutcome.Failed or AuditOutcome.TimedOut or AuditOutcome.Throttled or AuditOutcome.IncompleteAnswer)
             {
                 _activity.SetStatus(ActivityStatusCode.Error);
             }

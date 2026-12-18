@@ -58,6 +58,7 @@ The values of `outcome` mirror the cases of `AuditController.StartAudit`:
 | `missing_permissions` | Azure DevOps answered 403 | 401 |
 | `throttled` | 429 after the retries | 503 |
 | `timed_out` | no answer in time | 504 |
+| `incomplete_answer` | Azure DevOps answered, but an entry lacks a member the audit needs | 502 |
 | `cancelled` | the caller went away | none |
 | `failed` | anything else, including an exception | 500 |
 
@@ -69,7 +70,7 @@ The activity source is called `AdoAuditor`.
 
 | Span | Kind | Attributes |
 | --- | --- | --- |
-| `ado_auditor.audit` | internal, child of the server span | `outcome` as above. `ado_auditor.organization` with the organisation name, only when the user accepted anonymous logging. Status `Error` for `failed`, `timed_out` and `throttled`; the other outcomes are the input or the decision of the user and leave it unset. |
+| `ado_auditor.audit` | internal, child of the server span | `outcome` as above. `ado_auditor.organization` with the organisation name, only when the user accepted anonymous logging. Status `Error` for `failed`, `timed_out`, `throttled` and `incomplete_answer`; the other outcomes are the input or the decision of the user and leave it unset. |
 | `GET api/Audit/{auditId:guid}` and the like | server, from ASP.NET Core | `http.request.method`, `http.route`, `http.response.status_code`, `url.scheme`, `server.address`, `server.port`, `network.protocol.version`, `error.type`. The name carries the route template. An unhandled exception adds the event `exception` with the attribute `exception.type`, and sets the status to `Error`. |
 | `GET` | client, from the HTTP client | `http.request.method`, `http.response.status_code`, `server.address`, `server.port`, `url.scheme`, `network.protocol.version`, `error.type`, and `ado.api.area`: `graph`, `userentitlements`, `tokenadmin` or `other` for a call to Azure DevOps |
 

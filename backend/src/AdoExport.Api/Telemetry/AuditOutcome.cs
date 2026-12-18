@@ -23,6 +23,8 @@ public enum AuditOutcome
 
     TimedOut,
 
+    IncompleteAnswer,
+
     Cancelled,
 }
 
@@ -40,6 +42,7 @@ public static class AuditOutcomeExtensions
         AuditOutcome.MissingPermissions => "missing_permissions",
         AuditOutcome.Throttled => "throttled",
         AuditOutcome.TimedOut => "timed_out",
+        AuditOutcome.IncompleteAnswer => "incomplete_answer",
         AuditOutcome.Cancelled => "cancelled",
         _ => "failed",
     };

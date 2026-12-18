@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Pats.Reasons;
 
 public class PatHasLimitedScopeReason : PatAuditRuleReason
 {
-    public PatHasLimitedScopeReason(SessionTokenDto model)
+    public PatHasLimitedScopeReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Ok;

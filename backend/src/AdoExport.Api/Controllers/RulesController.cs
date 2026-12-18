@@ -7,7 +7,7 @@ using AdoExport.Api.Formatters;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -184,8 +184,8 @@ public class RulesController : ControllerBase
                     Id = auditee.AuthorizationId,
                     User = patUser,
                     Name = auditee.DisplayName,
-                    CreatedAt = DateTime.Parse(auditee.ValidFrom).FormatForFrontend(),
-                    ExpiresIn = DateTime.Parse(auditee.ValidTo).FormatForFrontend(),
+                    CreatedAt = auditee.ValidFrom.UtcDateTime.FormatForFrontend(),
+                    ExpiresIn = auditee.ValidTo.UtcDateTime.FormatForFrontend(),
                     Scopes = auditee.Scope.Split(' '),
                     AffectedPatRulesCounts = new TotalSeverityCountsDto()
                     {

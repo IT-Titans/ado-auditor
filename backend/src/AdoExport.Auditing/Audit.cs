@@ -1,4 +1,4 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing;
 
@@ -27,9 +27,9 @@ public class Audit
     /// </summary>
     public AuditMetadata Metadata { get; private init; }
 
-    public required AuditResult<SessionTokenDto>[] PatAuditResults { get; init; }
+    public required AuditResult<AccessToken>[] PatAuditResults { get; init; }
 
-    public required AuditResult<SessionTokenDto>[] SshKeysAuditResults { get; init; }
+    public required AuditResult<AccessToken>[] SshKeysAuditResults { get; init; }
 
-    public required AuditResult<UserDto>[] UserAuditResults { get; init; }
+    public required AuditResult<OrganizationUser>[] UserAuditResults { get; init; }
 }

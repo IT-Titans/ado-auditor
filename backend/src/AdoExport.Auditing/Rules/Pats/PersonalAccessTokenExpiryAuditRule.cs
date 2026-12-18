@@ -1,25 +1,23 @@
-﻿using AdoExport.Auditing.Rules.Pats.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.Pats.Reasons;
 
 namespace AdoExport.Auditing.Rules.Pats;
 
 public class PersonalAccessTokenExpiryAuditRule : AuditRule, IPersonalAccessTokenAuditRule
 {
-    public PersonalAccessTokenExpiryAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public PersonalAccessTokenExpiryAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
     /// <inheritdoc />
-    public RuleResult Audit(SessionTokenDto auditee)
+    public RuleResult Audit(AccessToken auditee)
     {
         Guard.IsNotNull(auditee);
 
-        var validFrom = DateTime.Parse(auditee.ValidFrom).ToUniversalTime();
-        var validTo = DateTime.Parse(auditee.ValidTo).ToUniversalTime();
+        var lifetime = auditee.ValidTo - auditee.ValidFrom;
 
-        if (validTo - validFrom > TimeSpan.FromDays(GetDaysPerHalfYear()))
+        if (lifetime > TimeSpan.FromDays(GetDaysPerHalfYear()))
         {
             return new RuleResult()
             {
@@ -27,7 +25,7 @@ public class PersonalAccessTokenExpiryAuditRule : AuditRule, IPersonalAccessToke
             };
         }
 
-        if (validTo - validFrom > TimeSpan.FromDays(GetDaysPerQuarter()))
+        if (lifetime > TimeSpan.FromDays(GetDaysPerQuarter()))
         {
             return new RuleResult()
             {

@@ -1,6 +1,5 @@
-﻿using AdoExport.Auditing.Rules.SshKeys.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.SshKeys.Reasons;
 
 namespace AdoExport.Auditing.Rules.SshKeys;
 
@@ -8,20 +7,16 @@ public class SshKeyExpiryAuditRule : AuditRule, ISshKeyAuditRule
 {
     private const int DaysPerYear = 365;
 
-    public SshKeyExpiryAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public SshKeyExpiryAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
-    public RuleResult Audit(SessionTokenDto auditee)
+    public RuleResult Audit(AccessToken auditee)
     {
         Guard.IsNotNull(auditee);
 
-        // Compare instants, not local wall-clock values: subtracting two local DateTimes ignores
-        // daylight saving changes and shifts the lifetime by an hour across them.
-        var validFrom = DateTime.Parse(auditee.ValidFrom).ToUniversalTime();
-        var validTo = DateTime.Parse(auditee.ValidTo).ToUniversalTime();
-        var lifetime = validTo - validFrom;
+        var lifetime = auditee.ValidTo - auditee.ValidFrom;
 
         if (lifetime >= TimeSpan.FromDays(DaysPerYear))
         {

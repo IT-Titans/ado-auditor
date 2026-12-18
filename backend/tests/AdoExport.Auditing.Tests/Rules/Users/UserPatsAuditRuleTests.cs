@@ -1,7 +1,5 @@
-﻿using AdoExport.Auditing.Rules.Users;
+using AdoExport.Auditing.Rules.Users;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Tests.Rules.Users;
 
@@ -11,9 +9,7 @@ public class UserPatsAuditRuleTests
     [Test]
     public void Audit_WhenAuditeeIsNull_Throws()
     {
-        var fixture = CreateFixture();
-
-        var sut = fixture.Create<UserPatsAuditRule>();
+        var sut = new UserPatsAuditRule(TestData.Snapshot());
 
         Assert.Throws<ArgumentNullException>(() => sut.Audit(null!));
     }
@@ -33,63 +29,25 @@ public class UserPatsAuditRuleTests
     [TestCaseSource(nameof(NumberOfPATsTestCases))]
     public void Audit_ReturnsExpectedReasonForGivenNumberOfPATs(Type expectedReasonType, int numberOfPats, Severities expectedSeverity)
     {
-        var fixture = CreateFixture();
-
-        var auditeeUserDescriptor = fixture.Create<string>();
-        var auditee = fixture
-            .Build<UserDto>()
-            .OmitAutoProperties()
-            .With(x => x.Descriptor, auditeeUserDescriptor)
-            .Create();
+        var auditee = TestData.User("auditee");
+        var stranger = TestData.User("stranger");
 
         // generate required amount of PATs for the auditee
         var auditeePats = Enumerable
             .Range(0, numberOfPats)
-            .Select(_ => CreatePrivateSessionTokenWithUser(fixture, auditeeUserDescriptor))
+            .Select(_ => TestData.Token(owner: auditee))
             .ToArray();
 
-        var rawAuditData = fixture
-            .Build<RawAuditData>()
-            .OmitAutoProperties()
-            .With(x => x.PrivateSessionTokenDetailsWithUser, [
-                CreatePrivateSessionTokenWithUser(fixture, fixture.Create<string>()), // add PAT not related to our auditee
-                ..auditeePats,
-                CreatePrivateSessionTokenWithUser(fixture, fixture.Create<string>()) // add PAT not related to our auditee
-            ])
-            .Create();
-        fixture.Inject(rawAuditData);
+        var snapshot = TestData.Snapshot(tokens:
+        [
+            TestData.Token(owner: stranger), // add PAT not related to our auditee
+            .. auditeePats,
+            TestData.Token(owner: stranger), // add PAT not related to our auditee
+        ]);
 
-        var sut = fixture.Create<UserPatsAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = new UserPatsAuditRule(snapshot).Audit(auditee);
 
         ruleResult.AssertRuleResult(expectedReasonType, Categories.Users, expectedSeverity);
     }
 
-    private static SessionTokenWithUser CreatePrivateSessionTokenWithUser(Fixture fixture, string auditeeUserDescriptor)
-    {
-        return fixture
-            .Build<SessionTokenWithUser>()
-            .OmitAutoProperties()
-            .With(
-                x => x.SessionToken,
-                fixture
-                    .Build<SessionTokenDto>()
-                    .OmitAutoProperties()
-                    .With(x => x.IsPublic, false)
-                    .Create())
-            .With(
-                x => x.User,
-                fixture
-                    .Build<UserDto>()
-                    .OmitAutoProperties()
-                    .With(x => x.Descriptor, auditeeUserDescriptor)
-                    .Create())
-            .Create();
-    }
-
-    private static Fixture CreateFixture()
-    {
-        return new Fixture();
-    }
 }

@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.SshKeys.Reasons;
 
 public class SshKeyExpiresWithinShortTimeRangeReason : SshKeyAuditRuleReason
 {
-    public SshKeyExpiresWithinShortTimeRangeReason(SessionTokenDto model)
+    public SshKeyExpiresWithinShortTimeRangeReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Ok;

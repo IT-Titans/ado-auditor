@@ -1,7 +1,7 @@
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users;
 
-public interface IUserAuditRule : IAuditRule<UserDto>
+public interface IUserAuditRule : IAuditRule<OrganizationUser>
 {
 }

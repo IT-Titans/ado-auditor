@@ -1,18 +1,17 @@
-﻿using AdoExport.Auditing.Rules.Pats.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
+using AdoExport.Auditing.Rules.Pats.Reasons;
 
 namespace AdoExport.Auditing.Rules.Pats;
 
 public class PersonalAccessTokenScopesAuditRule : AuditRule, IPersonalAccessTokenAuditRule
 {
-    public PersonalAccessTokenScopesAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public PersonalAccessTokenScopesAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
     /// <inheritdoc />
-    public RuleResult Audit(SessionTokenDto auditee)
+    public RuleResult Audit(AccessToken auditee)
     {
         Guard.IsNotNull(auditee);
 

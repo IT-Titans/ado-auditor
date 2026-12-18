@@ -1,7 +1,7 @@
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
-using AdoExport.Client.AdoApi;
+using AdoExport.Auditing.Model;
 
 using static AdoExport.Api.Tests.Repositories.RepositoryTestData;
 
@@ -14,7 +14,7 @@ public class UserRepositoryTests
 
     private readonly ScopedAuditKeyBearer _bearer = new();
 
-    private UserRepository CreateSut(RawAuditData? raw = null)
+    private UserRepository CreateSut(OrganizationSnapshot? raw = null)
     {
         _cache
             .Setup(cache => cache.GetAsync(AuditKey))
@@ -71,7 +71,7 @@ public class UserRepositoryTests
     public async Task GetUserByUserIdAsync_FindsTheOwnerOfAPrivateToken()
     {
         var owner = User("owner");
-        var sut = CreateSut(RawData(privateTokens: [TokenWithUser(Token("t1", "uid-1"), owner)]));
+        var sut = CreateSut(RawData(tokens: [Token("t1", "uid-1", owner: owner)]));
 
         var found = await Run(() => sut.GetUserByUserIdAsync("uid-1"));
 
@@ -82,9 +82,11 @@ public class UserRepositoryTests
     public async Task GetUserByUserIdAsync_FindsTheOwnerOfAPublicToken()
     {
         var owner = User("ssh-owner");
-        var sut = CreateSut(RawData(
-            privateTokens: [TokenWithUser(Token("t1", "uid-1"), User("someone-else"))],
-            publicTokens: [TokenWithUser(Token("k1", "uid-2"), owner)]));
+        var sut = CreateSut(RawData(tokens:
+        [
+            Token("t1", "uid-1", owner: User("someone-else")),
+            SshKey("k1", "uid-2", owner),
+        ]));
 
         var found = await Run(() => sut.GetUserByUserIdAsync("uid-2"));
 
@@ -94,7 +96,7 @@ public class UserRepositoryTests
     [Test]
     public async Task GetUserByUserIdAsync_ComparesIdsCaseSensitivelyAndReturnsNullWhenUnknown()
     {
-        var sut = CreateSut(RawData(privateTokens: [TokenWithUser(Token("t1", "UID-1"), User("owner"))]));
+        var sut = CreateSut(RawData(tokens: [Token("t1", "UID-1", owner: User("owner"))]));
 
         var found = await Run(() => sut.GetUserByUserIdAsync("uid-1"));
 
@@ -104,10 +106,10 @@ public class UserRepositoryTests
     [Test]
     public async Task GetAccessLevelByUserDescriptorAsync_ReturnsTheLevelOfTheMatchingUser()
     {
-        var expected = AccessLevel("active");
+        var expected = AccessLevel(true);
         var sut = CreateSut(RawData(entitlements:
         [
-            Entitlement(User("aad.one"), AccessLevel("disabled")),
+            Entitlement(User("aad.one"), AccessLevel(false)),
             Entitlement(User("AAD.TWO"), expected),
         ]));
 
@@ -119,7 +121,7 @@ public class UserRepositoryTests
     [Test]
     public async Task GetAccessLevelByUserDescriptorAsync_ReturnsNullForUserWithoutEntitlement()
     {
-        var sut = CreateSut(RawData(entitlements: [Entitlement(User("aad.one"), AccessLevel("active"))]));
+        var sut = CreateSut(RawData(entitlements: [Entitlement(User("aad.one"), AccessLevel(true))]));
 
         var level = await Run(() => sut.GetAccessLevelByUserDescriptorAsync("aad.none"));
 

@@ -5,9 +5,9 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
 using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
 
@@ -53,7 +53,7 @@ public class UsersFacadeTests
     private void GivenAudit(Audit audit)
         => _auditRepository.Setup(repository => repository.GetAuditByIdAsync(AuditKey)).ReturnsAsync(Result.Ok(audit));
 
-    private void GivenUsers(params UserDto[] users)
+    private void GivenUsers(params OrganizationUser[] users)
     {
         _userRepository.Setup(repository => repository.GetAllUsersAsync()).ReturnsAsync(users);
         foreach (var user in users)
@@ -62,12 +62,12 @@ public class UsersFacadeTests
         }
     }
 
-    private void GivenAccessLevel(UserDto user, string? status)
+    private void GivenAccessLevel(OrganizationUser user, string? status)
         => _userRepository
             .Setup(repository => repository.GetAccessLevelByUserDescriptorAsync(user.Descriptor))
-            .ReturnsAsync(status is null ? null : AccessLevel(status));
+            .ReturnsAsync(status is null ? null : AccessLevel(status == "active"));
 
-    private void GivenTokenOwner(string userId, UserDto? owner)
+    private void GivenTokenOwner(string userId, OrganizationUser? owner)
         => _userRepository.Setup(repository => repository.GetUserByUserIdAsync(userId)).ReturnsAsync(owner);
 
     // ---- GetUserEntriesAsync ----
@@ -119,6 +119,22 @@ public class UsersFacadeTests
         var result = await Run(sut.GetUserEntriesAsync);
 
         result.Value.UserEntries.Select(entry => entry.Id).Should().BeEquivalentTo(["aad.member", "aad.guest"]);
+    }
+
+    [Test]
+    public async Task GetUserEntries_CarriesAMissingDisplayNameOnAsNoName()
+    {
+        var user = User("aad.service", displayName: null, metaType: "guest");
+        GivenAudit(Audit());
+        GivenUsers(user);
+        GivenAccessLevel(user, "active");
+        var sut = CreateSut();
+
+        var result = await Run(sut.GetUserEntriesAsync);
+
+        var entries = result.Value.UserEntries.ToDictionary(entry => entry.Id);
+        entries["aad.service"].UserName.Should().BeNull();
+        entries["aad.service"].MetaType.Should().Be("guest");
     }
 
     [Test]
@@ -230,7 +246,7 @@ public class UsersFacadeTests
     public async Task GetUserById_FailsWithUserNotFoundForAnUnknownDescriptor()
     {
         GivenAudit(Audit());
-        _userRepository.Setup(repository => repository.GetUserByDescriptorAsync("aad.ghost")).ReturnsAsync((UserDto?)null);
+        _userRepository.Setup(repository => repository.GetUserByDescriptorAsync("aad.ghost")).ReturnsAsync((OrganizationUser?)null);
         var sut = CreateSut();
 
         var result = await Run(() => sut.GetUserByIdAsync("aad.ghost"));
@@ -520,7 +536,7 @@ public class UsersFacadeTests
                 .Returns(async () =>
                 {
                     await probe.EnterAsync();
-                    return (UserDto?)user;
+                    return (OrganizationUser?)user;
                 });
         }
 

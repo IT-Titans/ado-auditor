@@ -65,6 +65,7 @@ public class AuditController : ControllerBase
     [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(string), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status502BadGateway)]
     [ProducesResponseType(typeof(string), StatusCodes.Status503ServiceUnavailable)]
     [ProducesResponseType(typeof(string), StatusCodes.Status504GatewayTimeout)]
     public async Task<IActionResult> StartAudit(
@@ -167,6 +168,16 @@ public class AuditController : ControllerBase
                         run.Outcome = AuditOutcome.TimedOut;
                         metrics.Add("failed", "azure devops timed out");
                         return StatusCode(StatusCodes.Status504GatewayTimeout, "Azure DevOps did not answer in time");
+                    }
+
+                    if (auditResult.HasError<IncompleteAnswerError>(out var incompleteErrors))
+                    {
+                        // The error names the entry and the member, never a value from the organization.
+                        var incompleteAnswer = incompleteErrors.First();
+                        run.Outcome = AuditOutcome.IncompleteAnswer;
+                        metrics.Add("failed", incompleteAnswer.Message);
+                        _logger.LogWarning("Azure DevOps answered with incomplete data: {Entry}.{Member}", incompleteAnswer.Entry, incompleteAnswer.Member);
+                        return StatusCode(StatusCodes.Status502BadGateway, incompleteAnswer.Message);
                     }
 
                     run.Outcome = AuditOutcome.Failed;

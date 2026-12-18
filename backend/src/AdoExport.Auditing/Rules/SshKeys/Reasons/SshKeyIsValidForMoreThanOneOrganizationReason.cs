@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.SshKeys.Reasons;
 
 public class SshKeyIsValidForMoreThanOneOrganizationReason : SshKeyAuditRuleReason
 {
-    public SshKeyIsValidForMoreThanOneOrganizationReason(SessionTokenDto model)
+    public SshKeyIsValidForMoreThanOneOrganizationReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Warning;

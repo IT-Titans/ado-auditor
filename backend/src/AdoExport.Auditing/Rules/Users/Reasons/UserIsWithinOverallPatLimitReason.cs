@@ -1,10 +1,10 @@
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users.Reasons;
 
 public class UserIsWithinOverallPatLimitReason : UserAuditRuleReason
 {
-    public UserIsWithinOverallPatLimitReason(UserDto model)
+    public UserIsWithinOverallPatLimitReason(OrganizationUser model)
         : base(model)
     {
         Severity = Severities.Ok;

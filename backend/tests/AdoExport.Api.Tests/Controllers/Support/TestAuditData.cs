@@ -1,9 +1,8 @@
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
 using AdoExport.Auditing.Rules.Pats.Reasons;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Api.Tests.Controllers.Support;
 
@@ -56,18 +55,18 @@ public sealed class TestAuditData
             CreatedAuditAt = new DateTime(2026, 11, 12, 8, 0, 9, DateTimeKind.Utc),
         };
 
-        var alice = CreateUser(FirstUserDescriptor, "Alice", "alice-id");
-        var bob = CreateUser(SecondUserDescriptor, "Bob", "bob-id");
-        var carol = CreateUser(UserWithoutAccessLevelDescriptor, "Carol", "carol-id");
+        var alice = CreateUser(FirstUserDescriptor, "Alice");
+        var bob = CreateUser(SecondUserDescriptor, "Bob");
+        var carol = CreateUser(UserWithoutAccessLevelDescriptor, "Carol");
 
-        var firstPat = CreatePat(FirstPatId, "Alice PAT", alice.OriginId);
-        var secondPat = CreatePat(SecondPatId, "Bob PAT", bob.OriginId);
+        var firstPat = CreatePat(FirstPatId, "Alice PAT", "alice-id", alice);
+        var secondPat = CreatePat(SecondPatId, "Bob PAT", "bob-id", bob);
 
         var audit = new Audit(metadata)
         {
             PatAuditResults =
             [
-                new AuditResult<SessionTokenDto>()
+                new AuditResult<AccessToken>()
                 {
                     Auditee = firstPat,
                     RuleResults =
@@ -76,7 +75,7 @@ public sealed class TestAuditData
                         Result(new PatExpiresInOverOneQuarterReason(firstPat)),
                     ],
                 },
-                new AuditResult<SessionTokenDto>()
+                new AuditResult<AccessToken>()
                 {
                     Auditee = secondPat,
                     RuleResults = [Result(new PatHasAppScopeReason(secondPat))],
@@ -85,12 +84,12 @@ public sealed class TestAuditData
             SshKeysAuditResults = [],
             UserAuditResults =
             [
-                new AuditResult<UserDto>()
+                new AuditResult<OrganizationUser>()
                 {
                     Auditee = alice,
                     RuleResults = [Result(new UserIsOrganizationAdminReason(alice))],
                 },
-                new AuditResult<UserDto>()
+                new AuditResult<OrganizationUser>()
                 {
                     Auditee = bob,
                     RuleResults = [Result(new UserIsNotOrganizationAdminReason(bob))],
@@ -101,23 +100,18 @@ public sealed class TestAuditData
         var createAuditData = new CreateAuditData()
         {
             Metadata = metadata,
-            ExportedData = new RawAuditData()
+            ExportedData = new OrganizationSnapshot()
             {
-                UserGroupMemberships = new Dictionary<string, GroupDto[]>(),
-                AllUsers = [alice, bob, carol],
-                UsersWithProjectEntitlements =
+                GroupMemberships = new Dictionary<string, IReadOnlyList<OrganizationGroup>>(),
+                Users = [alice, bob, carol],
+                UserEntitlements =
                 [
                     CreateEntitlement(alice, "active"),
                     CreateEntitlement(bob, "disabled"),
                 ],
-                PrivateSessionTokenDetailsWithUser = firstPatOwnerUnresolvable
-                    ? [new SessionTokenWithUser() { SessionToken = secondPat, User = bob }]
-                    :
-                    [
-                        new SessionTokenWithUser() { SessionToken = firstPat, User = alice },
-                        new SessionTokenWithUser() { SessionToken = secondPat, User = bob },
-                    ],
-                PublicSessionTokenDetailsWithUser = [],
+                Tokens = firstPatOwnerUnresolvable
+                    ? [secondPat]
+                    : [firstPat, secondPat],
             },
         };
 
@@ -130,29 +124,28 @@ public sealed class TestAuditData
 
     private static RuleResult Result(AuditRuleReason reason) => new() { Reason = reason };
 
-    private static UserDto CreateUser(string descriptor, string displayName, string originId) => new()
+    private static OrganizationUser CreateUser(string descriptor, string displayName) => new()
     {
         Descriptor = descriptor,
         DisplayName = displayName,
-        OriginId = originId,
-        MetaType = UserDto.MemberUserMetaType,
+        MetaType = "member",
     };
 
-    private static SessionTokenDto CreatePat(string authorizationId, string displayName, string userId) => new()
+    private static AccessToken CreatePat(string authorizationId, string displayName, string userId, OrganizationUser owner) => new()
     {
+        Kind = AccessTokenKind.PersonalAccessToken,
+        Owner = owner,
         AuthorizationId = authorizationId,
         DisplayName = displayName,
         UserId = userId,
-        ValidFrom = "2026-10-01T00:00:00Z",
-        ValidTo = "2027-03-01T00:00:00Z",
+        ValidFrom = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero),
+        ValidTo = new DateTimeOffset(2027, 3, 1, 0, 0, 0, TimeSpan.Zero),
         Scope = "vso.code vso.build",
     };
 
-    private static GetUserEntitlementsByUserEntitlementIdResponseDto CreateEntitlement(UserDto user, string status) => new()
+    private static UserEntitlement CreateEntitlement(OrganizationUser user, string status) => new()
     {
-        User = user,
-        Id = Guid.NewGuid().ToString(),
-        AccessLevel = new AccessLevelDto() { Status = status },
-        ProjectEntitlements = [],
+        UserDescriptor = user.Descriptor,
+        AccessLevel = new AccessLevel() { IsActive = status == "active" },
     };
 }

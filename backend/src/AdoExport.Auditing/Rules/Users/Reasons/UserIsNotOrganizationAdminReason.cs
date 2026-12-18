@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users.Reasons;
 
 public class UserIsNotOrganizationAdminReason : UserAuditRuleReason
 {
-    public UserIsNotOrganizationAdminReason(UserDto model)
+    public UserIsNotOrganizationAdminReason(OrganizationUser model)
         : base(model)
     {
         Severity = Severities.Ok;

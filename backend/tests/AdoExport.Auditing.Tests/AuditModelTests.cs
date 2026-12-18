@@ -1,7 +1,7 @@
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
 using AdoExport.Auditing.Rules.Pats.Reasons;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Tests;
 
@@ -63,7 +63,7 @@ public class AuditModelTests
     [Test]
     public void GetTotalRuleResultsBySeverity_WhenAuditResultsIsNull_Throws()
     {
-        IEnumerable<AuditResult<UserDto>> results = null!;
+        IEnumerable<AuditResult<OrganizationUser>> results = null!;
 
         Assert.Throws<ArgumentNullException>(() => results.GetTotalRuleResultsBySeverity(Severities.Critical));
     }
@@ -73,8 +73,8 @@ public class AuditModelTests
     [TestCase(Severities.Ok, 3)]
     public void GetTotalRuleResultsBySeverity_CountsOnlyRuleResultsOfThatSeverityAcrossAllResults(Severities severity, int expected)
     {
-        var user = new UserDto();
-        AuditResult<UserDto>[] results =
+        var user = TestData.User();
+        AuditResult<OrganizationUser>[] results =
         [
             new() { Auditee = user, RuleResults = [Result(new UserIsOfTypeUnknownReason(user)), Result(new UserIsOfTypeGuestReason(user))] },
             new() { Auditee = user, RuleResults = [Result(new UserIsOrganizationAdminReason(user)), Result(new UserIsOfTypeMemberReason(user))] },
@@ -87,7 +87,7 @@ public class AuditModelTests
     [Test]
     public void GetTotalRuleResultsBySeverity_WithNoResults_ReturnsZero()
     {
-        AuditResult<SessionTokenDto>[] results = [];
+        AuditResult<AccessToken>[] results = [];
 
         results.GetTotalRuleResultsBySeverity(Severities.Critical).Should().Be(0);
     }
@@ -95,7 +95,7 @@ public class AuditModelTests
     [Test]
     public void GetTotalRuleResultsBySeverity_WithResultWithoutRuleResults_ReturnsZero()
     {
-        AuditResult<SessionTokenDto>[] results = [new() { Auditee = new SessionTokenDto(), RuleResults = [] }];
+        AuditResult<AccessToken>[] results = [new() { Auditee = TestData.Token(), RuleResults = [] }];
 
         results.GetTotalRuleResultsBySeverity(Severities.Critical).Should().Be(0);
     }
@@ -103,8 +103,8 @@ public class AuditModelTests
     [Test]
     public void GetTotalRuleResultsBySeverity_WithOneMatchingResult_ReturnsOne()
     {
-        var token = new SessionTokenDto();
-        AuditResult<SessionTokenDto>[] results =
+        var token = TestData.Token();
+        AuditResult<AccessToken>[] results =
         [
             new() { Auditee = token, RuleResults = [Result(new PatHasAppScopeReason(token))] },
         ];

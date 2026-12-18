@@ -1,12 +1,13 @@
 ﻿using AdoExport.Api.Controllers.Mappings;
 using AdoExport.Api.Controllers.Transformers;
 using AdoExport.Api.Services;
+using AdoExport.Api.Tests.Repositories;
 using AdoExport.Auditing;
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules;
 using AdoExport.Auditing.Rules.Pats.Reasons;
 using AdoExport.Auditing.Rules.SshKeys.Reasons;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Api.Tests;
 
@@ -143,11 +144,11 @@ public class AuditControllerTransformerTests
         return auditResult;
     }
 
-    private static SessionTokenDto CreatePatModel() => new SessionTokenDto();
+    private static AccessToken CreatePatModel() => RepositoryTestData.Token("pat", "user");
 
-    private static SessionTokenDto CreateSshKeyModel() => new SessionTokenDto();
+    private static AccessToken CreateSshKeyModel() => RepositoryTestData.SshKey("key", "user");
 
-    private static UserDto CreateUserModel() => new UserDto();
+    private static OrganizationUser CreateUserModel() => RepositoryTestData.User("user");
 
     private static AuditResult<TAuditee> CreateAuditResult<TAuditee>(TAuditee auditee,
         Func<TAuditee, AuditRuleReason[]> withReasons)

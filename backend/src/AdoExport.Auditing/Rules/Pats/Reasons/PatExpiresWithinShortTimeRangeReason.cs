@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Pats.Reasons;
 
 public class PatExpiresWithinShortTimeRangeReason : PatAuditRuleReason
 {
-    public PatExpiresWithinShortTimeRangeReason(SessionTokenDto model)
+    public PatExpiresWithinShortTimeRangeReason(AccessToken model)
         : base(model)
     {
         Severity = Severities.Ok;

@@ -1,10 +1,10 @@
-﻿using AdoExport.Client.AdoApi.Models;
+﻿using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users.Reasons;
 
 public class UserIsOfTypeMemberReason : UserAuditRuleReason
 {
-    public UserIsOfTypeMemberReason(UserDto model)
+    public UserIsOfTypeMemberReason(OrganizationUser model)
         : base(model)
     {
         Severity = Severities.Ok;

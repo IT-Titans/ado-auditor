@@ -1,6 +1,5 @@
+using AdoExport.Auditing.Model;
 using AdoExport.Auditing.Rules.Users.Reasons;
-using AdoExport.Client.AdoApi;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Rules.Users;
 
@@ -11,19 +10,20 @@ public class UserPatsAuditRule : AuditRule, IUserAuditRule
     /// </summary>
     private const int NumberOfAllowedPats = 3;
 
-    public UserPatsAuditRule(RawAuditData rawAuditData)
-        : base(rawAuditData)
+    public UserPatsAuditRule(OrganizationSnapshot snapshot)
+        : base(snapshot)
     {
     }
 
     /// <inheritdoc />
-    public RuleResult Audit(UserDto auditee)
+    public RuleResult Audit(OrganizationUser auditee)
     {
         Guard.IsNotNull(auditee);
 
-        var totalUserPats = RawAuditData
-            .PrivateSessionTokenDetailsWithUser
-            .Count(group => string.Equals(group.User?.Descriptor, auditee.Descriptor, StringComparison.OrdinalIgnoreCase));
+        var totalUserPats = Snapshot
+            .Tokens
+            .Count(token => token.Kind == AccessTokenKind.PersonalAccessToken
+                && string.Equals(token.Owner.Descriptor, auditee.Descriptor, StringComparison.OrdinalIgnoreCase));
 
         if (totalUserPats > NumberOfAllowedPats)
         {

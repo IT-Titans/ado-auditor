@@ -1,10 +1,10 @@
-using AdoExport.Client.AdoApi.Models;
+using AdoExport.Auditing.Model;
 
 namespace AdoExport.Auditing.Rules.Users.Reasons;
 
 public class UserIsOfTypeUnknownReason : UserAuditRuleReason
 {
-    public UserIsOfTypeUnknownReason(UserDto model)
+    public UserIsOfTypeUnknownReason(OrganizationUser model)
         : base(model)
     {
         Severity = Severities.Critical;

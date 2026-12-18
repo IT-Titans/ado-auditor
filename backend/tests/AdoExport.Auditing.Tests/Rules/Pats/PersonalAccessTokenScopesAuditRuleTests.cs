@@ -1,6 +1,5 @@
-﻿using AdoExport.Auditing.Rules.Pats;
+using AdoExport.Auditing.Rules.Pats;
 using AdoExport.Auditing.Rules.Pats.Reasons;
-using AdoExport.Client.AdoApi.Models;
 
 namespace AdoExport.Auditing.Tests.Rules.Pats;
 
@@ -10,9 +9,7 @@ public class PersonalAccessTokenScopesAuditRuleTests
     [Test]
     public void Audit_WhenAuditeeIsNull_Throws()
     {
-        var fixture = CreateFixture();
-
-        var sut = fixture.Create<PersonalAccessTokenScopesAuditRule>();
+        var sut = CreateSut();
 
         Assert.Throws<ArgumentNullException>(() => sut.Audit(null!));
     }
@@ -27,15 +24,7 @@ public class PersonalAccessTokenScopesAuditRuleTests
     [TestCaseSource(nameof(ScopesWithoutAppTokenScope))]
     public void Audit_WhenScopesHasNotAppTokenScope_ReturnsPatHasLimitedScopeReason(string scopes)
     {
-        var fixture = CreateFixture();
-
-        var auditee = fixture.Build<SessionTokenDto>()
-            .With(x => x.Scope, scopes)
-            .Create();
-
-        var sut = fixture.Create<PersonalAccessTokenScopesAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = CreateSut().Audit(TestData.Token(scope: scopes));
 
         ruleResult.AssertRuleResult<PatHasLimitedScopeReason>(Categories.Pats, Severities.Ok);
     }
@@ -43,21 +32,13 @@ public class PersonalAccessTokenScopesAuditRuleTests
     [Test]
     public void Audit_WhenScopesHasAppTokenScope_ReturnsPatHasAppScopeReason()
     {
-        var fixture = CreateFixture();
-
-        var auditee = fixture.Build<SessionTokenDto>()
-            .With(x => x.Scope, "app_token")
-            .Create();
-
-        var sut = fixture.Create<PersonalAccessTokenScopesAuditRule>();
-
-        var ruleResult = sut.Audit(auditee);
+        var ruleResult = CreateSut().Audit(TestData.Token(scope: "app_token"));
 
         ruleResult.AssertRuleResult<PatHasAppScopeReason>(Categories.Pats, Severities.Critical);
     }
 
-    private static Fixture CreateFixture()
+    private static PersonalAccessTokenScopesAuditRule CreateSut()
     {
-        return new Fixture();
+        return new PersonalAccessTokenScopesAuditRule(TestData.Snapshot());
     }
 }
