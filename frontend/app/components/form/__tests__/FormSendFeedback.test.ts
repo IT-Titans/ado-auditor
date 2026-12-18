@@ -30,13 +30,16 @@ const submit = (wrapper: Wrapper) => wrapper.find("form").trigger("submit");
 const acceptDataPolicy = (wrapper: Wrapper) => wrapper.find('button[role="checkbox"]').trigger("click");
 const textInputs = (wrapper: Wrapper) => wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
 
-/** Answers like ofetch: onResponse runs for every response, onResponseError only for a 4xx or 5xx. */
+/**
+ * Answers like ofetch: a hook runs for every response (onResponse) or for a 4xx or 5xx
+ * (onResponseError), and $fetch rejects for an error status.
+ */
 const answerWith = (status: number) =>
   fetchMock.mockImplementation(async (_url, options) => {
     const context = { response: { status, statusText: "" } };
-    await options.onResponse(context);
+    await options.onResponse?.(context);
     if (status >= 400) {
-      await options.onResponseError(context);
+      await options.onResponseError?.(context);
       throw new Error(`HTTP ${status}`);
     }
     return {};
@@ -87,18 +90,27 @@ describe("FormSendFeedback after hydration", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("does not submit an email field that was filled and then cleared", async () => {
-    // Kept as the component behaves today: the field is optional and starts as null, but once
-    // it has held text, the empty string fails the email check and blocks the send.
+  it.each(["", "   "])("sends an email field that was filled and then cleared to %j as null", async (rest) => {
+    answerWith(200);
     const wrapper = await mountForm();
-    const [, email] = textInputs(wrapper);
+    const [name, email] = textInputs(wrapper);
     await wrapper.find("textarea").setValue("Add a dark mode");
+    await name?.setValue("Ada");
+    await name?.setValue(rest);
     await email?.setValue("ada@example.com");
-    await email?.setValue("");
+    await email?.setValue(rest);
     await acceptDataPolicy(wrapper);
     await submit(wrapper);
-    await vi.waitFor(() => expect(wrapper.text()).toContain("Please enter a valid email address"));
-    expect(fetchMock).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = fetchMock.mock.calls[0] ?? [];
+    expect(options.body).toEqual({
+      acceptedDataPolicy: true,
+      name: null,
+      email: null,
+      feedback: "Add a dark mode",
+    });
+    expect(wrapper.text()).not.toContain("Please enter a valid email address");
   });
 
   it("does not submit an email address longer than 300 characters", async () => {
@@ -186,56 +198,55 @@ describe("FormSendFeedback after hydration", () => {
     );
   });
 
-  it("shows the error toast when the backend answers with an error status", async () => {
+  it("shows only the error toast and keeps the form open and filled when the backend answers with an error status", async () => {
     answerWith(500);
     const wrapper = await mountForm();
     await wrapper.find("textarea").setValue("Add a dark mode");
     await acceptDataPolicy(wrapper);
     await submit(wrapper);
 
-    await vi.waitFor(() =>
-      expect(toastAddMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Error",
-          description: "There was an error sending your idea. Please try again.",
-          color: "error",
-        })
-      )
-    );
-    expect(console.error).toHaveBeenCalledWith("Error sending idea:", expect.objectContaining({ status: 500 }));
-    // $fetch rejects after the hook, and the submit handler does not catch it. Vue passes it on
-    // to the error handler of the application.
-    await vi.waitFor(() => expect(errorHandlerMock).toHaveBeenCalledWith(expect.objectContaining({ message: "HTTP 500" }), expect.anything(), expect.anything()));
+    await vi.waitFor(() => expect(toastAddMock).toHaveBeenCalled());
+    expect(toastAddMock).toHaveBeenCalledTimes(1);
+    expect(toastAddMock).toHaveBeenCalledWith({
+      title: "Error",
+      description: "There was an error sending your idea. Please try again.",
+      color: "error",
+    });
+    expect(closeMock).not.toHaveBeenCalled();
+    expect((wrapper.find("textarea").element as HTMLTextAreaElement).value).toBe("Add a dark mode");
+    expect(errorHandlerMock).not.toHaveBeenCalled();
   });
 
-  it("also reports success and closes on an error status, because onResponse runs for every response", async () => {
-    // Kept as the component behaves today: ofetch calls onResponse before onResponseError,
-    // so a failed send shows both toasts and closes the form, which loses the text.
-    answerWith(500);
-    const wrapper = await mountForm();
-    await wrapper.find("textarea").setValue("Add a dark mode");
-    await acceptDataPolicy(wrapper);
-    await submit(wrapper);
-
-    await vi.waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(2));
-    expect(toastAddMock.mock.calls.map(([toast]) => toast.title)).toEqual([
-      "Successfully submit idea",
-      "Error",
-    ]);
-    expect(closeMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows no toast and keeps the form open when the request fails without an answer", async () => {
+  it("shows the error toast and keeps the form open when the request fails without an answer", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     const wrapper = await mountForm();
     await wrapper.find("textarea").setValue("Add a dark mode");
     await acceptDataPolicy(wrapper);
     await submit(wrapper);
 
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(errorHandlerMock).toHaveBeenCalledWith(expect.objectContaining({ message: "network down" }), expect.anything(), expect.anything()));
-    expect(toastAddMock).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(toastAddMock).toHaveBeenCalled());
+    expect(toastAddMock).toHaveBeenCalledTimes(1);
+    expect(toastAddMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Error", color: "error" }));
     expect(closeMock).not.toHaveBeenCalled();
+    expect((wrapper.find("textarea").element as HTMLTextAreaElement).value).toBe("Add a dark mode");
+    // Only the message is logged: the error of $fetch carries the request with the text of the form.
+    expect(console.error).toHaveBeenCalledWith("Error sending idea:", "network down");
+    // The rejection is handled, so Vue has nothing to hand to the error handler.
+    expect(errorHandlerMock).not.toHaveBeenCalled();
+  });
+
+  it("can be sent again after a failed send", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("network down")).mockResolvedValue({});
+    const wrapper = await mountForm();
+    await wrapper.find("textarea").setValue("Add a dark mode");
+    await acceptDataPolicy(wrapper);
+    await submit(wrapper);
+    await vi.waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1));
+    await submit(wrapper);
+
+    await vi.waitFor(() => expect(closeMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(toastAddMock.mock.calls.map(([toast]) => toast.title)).toEqual(["Error", "Successfully submit idea"]);
   });
 
   it("closes the form on Cancel without sending anything", async () => {

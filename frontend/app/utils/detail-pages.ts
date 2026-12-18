@@ -2,20 +2,20 @@ import { usedIcons } from "~/constants/icons";
 import { linkTemplates } from "./create-link";
 
 /**
- * The severity shown next to "Other Resources of User". The first of the summaries (in the
- * order given) that has any count decides, and within it critical wins over warning and
- * warning over ok. A critical count in a later summary does not override an ok count in an
- * earlier one.
+ * The severity shown next to "Other Resources of User": the worst one over all summaries,
+ * critical before warning before ok. A summary that is missing or has no count is skipped.
  */
 export function overallSummarySeverity(
   summaries: Array<SummaryCounts | undefined>
 ): Severity | undefined {
+  let worst: Severity | undefined;
   for (const summary of summaries) {
-    if (summary && summary.totalCriticals > 0) return "critical";
-    if (summary && summary.totalWarnings > 0) return "warning";
-    if (summary && summary.totalOks > 0) return "ok";
+    if (!summary) continue;
+    if (summary.totalCriticals > 0) return "critical";
+    if (summary.totalWarnings > 0) worst = "warning";
+    else if (summary.totalOks > 0 && worst === undefined) worst = "ok";
   }
-  return undefined;
+  return worst;
 }
 
 /** Counts the rules by severity. A rule with any other severity is not counted. */

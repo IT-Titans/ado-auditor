@@ -93,9 +93,14 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
   } catch (err) {
     isError.value = true;
     loading.value = false;
-    if (isNuxtError(err)) {
-      error.value = err;
-    }
+    // A request without an answer is no NuxtError. Without a message of its own the alert
+    // would stay hidden, or show the error of an earlier attempt.
+    error.value = isNuxtError(err)
+      ? err
+      : createError({
+          statusCode: 500,
+          statusMessage: "The service did not answer. Please check your connection and start the audit again.",
+        });
     console.error("Error during form submission:", error);
     return;
   }
