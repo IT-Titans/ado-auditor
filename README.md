@@ -1,13 +1,18 @@
 # ADO Auditor
 
-ADO Auditor checks an Azure DevOps organization for risky personal access tokens, SSH keys
-and user permissions. You give it the name of the organization and a personal access token
-that may read it. It reads the users, groups, entitlements and tokens through the Azure
-DevOps REST API, applies its rules and shows the findings in the browser and as a PDF report.
+ADO Auditor checks an Azure DevOps organisation for risky personal access tokens, SSH keys
+and user permissions. It is made for developers and organisations who want to check the
+security of their own Azure DevOps organisation. You give it the name of the organisation and
+a personal access token that may read it. It reads the users, groups, entitlements and tokens
+through the Azure DevOps REST API, applies its rules and shows the findings in the browser and
+as a PDF report.
 
-**Status:** Maintained. IT Titans GmbH develops ADO Auditor and operates it at
-https://ado-auditor.com. The released versions are on the
-[releases page](https://github.com/IT-Titans/ado-auditor/releases).
+**Status:** Maintained. IT Titans GmbH develops ADO Auditor in this repository and operates it
+at https://ado-auditor.com. The branch `main` holds the released version, which is the one the
+hosted service runs, and `dev` holds the current work; see
+[Where the code lives](docs/development/repository.md). The released versions are on the
+[releases page](https://github.com/IT-Titans/ado-auditor/releases), what changed in each of
+them is in the [release notes](docs/releases/index.md).
 
 ## What it does and does not do
 
@@ -15,8 +20,15 @@ https://ado-auditor.com. The released versions are on the
   audited yet; their pages say "Coming soon".
 - There are no user accounts. An audit is reached through its address, and its data is
   discarded after a limited time, 30 minutes in the default configuration.
-- The token is used to create the audit. How to create one with the rights the audit needs,
-  and how to revoke it afterwards, is described in the application under `/docs`.
+- The token is used to create the audit and is not kept afterwards. How to create one with
+  the rights the audit needs, and how to revoke it afterwards, is described in the application
+  under `/docs`.
+- Nothing is written to a database. The data of an audit is held in the memory of the backend,
+  so a restart of the backend ends every audit.
+
+How an audit runs, what is held where and for how long, and why it is built this way is
+described in [Architecture](docs/architecture.md) and in the
+[decision records](docs/adr/README.md).
 
 ## Run it locally
 
@@ -25,11 +37,28 @@ Both start with Docker Compose:
 
 ```sh
 cp .env.sample .env
+# fill in the empty values named below, then:
 docker compose up -d --build
 ```
 
-The settings in `.env` are explained in `.env.sample`. The guides for working on the backend
-and the frontend, the conventions and the release notes are in [docs/](docs/README.md).
+`.env.sample` explains the settings. Six of them are empty there and have to be filled in,
+otherwise Compose refuses to start: `AZURECOMMUNICATIONSERVICE__CONNECTIONSTRING` and the five
+mail addresses ending in `__RECEIVER`. After the start the frontend answers at
+http://localhost:8081 and the API at http://localhost:8080.
+
+Before every audit the backend sends a mail with the consent of the user and stops when that
+mail cannot be sent. Running an audit locally therefore needs the connection string of an
+Azure Communication Services resource that works, not a placeholder.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): the flow of an audit, what is stored where and for how
+  long, the trust boundaries
+- [Decision records](docs/adr/README.md): no user accounts, storage in process memory only,
+  the licence model
+- [Development](docs/development/index.md): the local Docker environment, the guides for
+  backend and frontend, conventions, releases, where the code lives
+- [Release notes](docs/releases/index.md)
 
 ## Licence
 
