@@ -3,3 +3,4 @@
 ## What's Changed
 
 - The audit no longer reads the fields `token`, `alternateToken`, `publicData` and `claims` from the session token responses of Azure DevOps. No rule and no report used them, and the audit data can no longer hold them
+- The organization name in the audit form is now checked against the rules Azure DevOps sets for organization names: letters A-Z, digits and hyphens, starting and ending with a letter or digit, up to 49 characters. A name with other characters, such as a slash or a space, is refused with a message that lists what is allowed

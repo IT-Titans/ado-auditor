@@ -44,6 +44,52 @@ describe("FormStartAudit after hydration", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each(["a/b", "a b", "-a", "a-", "contosä", "a".repeat(50)])(
+    "does not submit the organization name %j and names the allowed characters",
+    async (name) => {
+      const wrapper = await mountForm();
+      const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+      await org.setValue(name);
+      await pat.setValue("secret-token");
+      await email.setValue("a@b.de");
+      await wrapper.find('button[role="checkbox"]').trigger("click");
+      await wrapper.find("form").trigger("submit");
+
+      await vi.waitFor(() => expect(wrapper.text()).toContain("letters A-Z, digits and hyphens"));
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("posts the organization name contoso-dev unchanged", async () => {
+    fetchMock.mockResolvedValue({ data: { id: "abc" } });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso-dev");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(options.body)).toMatchObject({ organization: "contoso-dev" });
+  });
+
+  it("posts a name entered with spaces around it without them", async () => {
+    fetchMock.mockResolvedValue({ data: { id: "abc" } });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("  contoso-dev ");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, options] = fetchMock.mock.calls[0] ?? [];
+    expect(JSON.parse(options.body)).toMatchObject({ organization: "contoso-dev" });
+  });
+
   it("posts a valid form as json and opens the audit", async () => {
     fetchMock.mockResolvedValue({ data: { id: "abc" } });
     const wrapper = await mountForm();
