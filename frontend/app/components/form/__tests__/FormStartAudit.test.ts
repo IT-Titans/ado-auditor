@@ -183,6 +183,47 @@ describe("FormStartAudit after hydration", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps did not answer in time."));
   });
 
+  it("says that Azure DevOps answered with incomplete data for a 502", async () => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({
+        response: {
+          status: 502,
+          _data: { statusCode: 502, data: "Azure DevOps answered with incomplete data: 'user.descriptor' is missing or invalid" },
+        },
+      });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Azure DevOps answered with incomplete data, so the audit could not be completed."));
+    expect(wrapper.text()).not.toContain("user.descriptor");
+  });
+
+  it.each([
+    [undefined],
+    ["<html><body>Bad Gateway</body></html>"],
+    [{ statusCode: 502, data: "<html><body>Bad Gateway</body></html>" }],
+  ])("keeps the generic message for a 502 that does not come from the audit (%j)", async (body) => {
+    fetchMock.mockImplementation(async (_url, options) => {
+      options.onResponseError({ response: { status: 502, _data: body } });
+    });
+    const wrapper = await mountForm();
+    const [org, pat, email] = wrapper.findAll("input:not([type=checkbox]):not([data-hidden])");
+    await org.setValue("contoso");
+    await pat.setValue("secret-token");
+    await email.setValue("a@b.de");
+    await wrapper.find('button[role="checkbox"]').trigger("click");
+    await wrapper.find("form").trigger("submit");
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain("An unknown error has occurred."));
+    expect(wrapper.text()).not.toContain("Azure DevOps answered with incomplete data");
+  });
+
   it.each([
     ["42", "Please try again in 42 seconds."],
     ["Fri, 18 Dec 2026 08:00:00 GMT", "Please try again in a minute."],
