@@ -10,23 +10,19 @@ namespace AdoExport.Api.Services.Caching;
 /// </summary>
 public class InMemoryCachingService : ICachingService
 {
-    private readonly ILogger<InMemoryCachingService> _logger;
-
     private readonly IOptions<CacheConfiguration> _cacheOptions;
 
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
-    public InMemoryCachingService(ILogger<InMemoryCachingService> logger, IOptions<CacheConfiguration> cacheOptions)
+    public InMemoryCachingService(IOptions<CacheConfiguration> cacheOptions)
     {
-        Guard.IsNotNull(logger);
         Guard.IsNotNull(cacheOptions);
 
-        _logger = logger;
         _cacheOptions = cacheOptions;
     }
 
     /// <inheritdoc />
-    public Task SetAsync<T>(string key, T? value, TimeSpan expiry)
+    public Task SetAsync<T>(string key, T? value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 

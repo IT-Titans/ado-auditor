@@ -1,7 +1,4 @@
-using AdoExport.Api.Configuration;
 using AdoExport.Auditing;
-
-using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Services.Caching;
 
@@ -9,15 +6,11 @@ public class AuditCache : IAuditCache
 {
     private readonly ICachingService _cachingService;
 
-    private readonly IOptions<CacheConfiguration> _cacheOptions;
-
-    public AuditCache(ICachingService cachingService, IOptions<CacheConfiguration> cacheOptions)
+    public AuditCache(ICachingService cachingService)
     {
         Guard.IsNotNull(cachingService);
-        Guard.IsNotNull(cacheOptions);
 
         _cachingService = cachingService;
-        _cacheOptions = cacheOptions;
     }
 
     /// <inheritdoc />
@@ -26,7 +19,7 @@ public class AuditCache : IAuditCache
         Guard.IsNotNullOrWhiteSpace(key);
         Guard.IsNotNull(data);
 
-        return _cachingService.SetAsync(FormatKey(key), data, _cacheOptions.Value.CacheExpiry);
+        return _cachingService.SetAsync(FormatKey(key), data);
     }
 
     /// <inheritdoc />

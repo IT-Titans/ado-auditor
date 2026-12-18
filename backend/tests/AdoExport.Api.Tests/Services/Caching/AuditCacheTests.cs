@@ -1,8 +1,5 @@
-﻿using AdoExport.Api.Configuration;
-using AdoExport.Api.Services.Caching;
+﻿using AdoExport.Api.Services.Caching;
 using AdoExport.Auditing;
-
-using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Tests.Services.Caching;
 
@@ -58,9 +55,6 @@ public static class AuditCacheTests
 
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
 
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var key = fixture.Create<string>();
             var data = CreateAudit();
 
@@ -72,8 +66,7 @@ public static class AuditCacheTests
                 .Verify(m =>
                         m.SetAsync(
                             It.Is<string>(v => v.Contains(key)),
-                            data,
-                            cacheConfiguration.Value.CacheExpiry),
+                            data),
                     Times.Once);
         }
     }
@@ -115,8 +108,6 @@ public static class AuditCacheTests
                 .Setup(m => m.GetAsync<Audit?>(It.Is<string>(v => v.Contains(key))))
                 .ReturnsAsync((Audit?)null);
 
-            fixture.Inject(CreateCacheConfiguration());
-            
             var sut = fixture.Create<AuditCache>();
 
             (await sut.GetAsync(key))
@@ -137,8 +128,6 @@ public static class AuditCacheTests
                 .Setup(m => m.GetAsync<Audit?>(It.Is<string>(v => v.Contains(key))))
                 .ReturnsAsync(data);
 
-            fixture.Inject(CreateCacheConfiguration());
-            
             var sut = fixture.Create<AuditCache>();
 
             (await sut.GetAsync(key))
@@ -160,14 +149,6 @@ public static class AuditCacheTests
             PatAuditResults = [],
             SshKeysAuditResults = [],
         };
-    }
-
-    private static IOptions<CacheConfiguration> CreateCacheConfiguration()
-    {
-        return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
-        {
-            CacheExpiry = TimeSpan.FromMinutes(30),
-        });
     }
 
     private static IFixture CreateFixture()

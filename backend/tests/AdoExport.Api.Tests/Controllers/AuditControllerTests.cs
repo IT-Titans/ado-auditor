@@ -1,15 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
-using AdoExport.Api.Configuration;
-using AdoExport.Api.Controllers;
-using AdoExport.Api.Controllers.Models;
-using AdoExport.Api.Services.Notifications;
 using AdoExport.Api.Tests.Controllers.Support;
-
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Tests.Controllers;
 
@@ -272,59 +264,80 @@ public class AuditControllerTests : ControllerTestBase
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
     }
 
-    // The model validation attributes reject blank values before the action runs, so these
-    // guards can only be reached by calling the action directly. They stay as a second line
-    // of defence if the validation attributes are ever loosened.
-    [Test]
-    public async Task StartAudit_WhenCalledDirectlyWithBlankOrganization_ReturnsBadRequest()
+    // The model attributes ([Required] and the length limits) answer for blank values.
+    // [ApiController] turns a failed model into a 400 with a problem document before the
+    // action runs, which is why the action carries no blank checks of its own.
+    [TestCase("organization", "")]
+    [TestCase("organization", "   ")]
+    [TestCase("pat", "")]
+    [TestCase("pat", " ")]
+    [TestCase("pat", "\t")]
+    [TestCase("pat", "\u00A0")]
+    [TestCase("email", "")]
+    [TestCase("email", "   ")]
+    [TestCase("email", "\n")]
+    [TestCase("organization", null)]
+    [TestCase("pat", null)]
+    [TestCase("email", null)]
+    public async Task StartAudit_WithABlankField_IsRejectedByTheModelBeforeTheActionRuns(string field, string? value)
     {
-        var result = await StartAuditDirectlyAsync(organization: " ");
-
-        AssertBadRequest(result, "Organization is required");
-    }
-
-    [Test]
-    public async Task StartAudit_WhenCalledDirectlyWithBlankPat_ReturnsBadRequest()
-    {
-        var result = await StartAuditDirectlyAsync(pat: " ");
-
-        AssertBadRequest(result, "PAT is required");
-    }
-
-    [Test]
-    public async Task StartAudit_WhenCalledDirectlyWithBlankEmail_ReturnsBadRequest()
-    {
-        var result = await StartAuditDirectlyAsync(email: " ");
-
-        AssertBadRequest(result, "Email is required");
-    }
-
-    private static void AssertBadRequest(IActionResult result, string message)
-    {
-        result.Should().BeOfType<BadRequestObjectResult>().Which.Value.Should().Be(message);
-    }
-
-    private static Task<IActionResult> StartAuditDirectlyAsync(
-        string organization = "org",
-        string pat = "pat",
-        string email = "someone@example.com")
-    {
-        var controller = new AuditController(
-            Mock.Of<ILogger<AuditController>>(),
-            Options.Create(new AuditLogsMailConfiguration() { Sender = "from@example.com", Receiver = "to@example.com" }),
-            Mock.Of<ISendMailService>());
-
-        var model = new StartAuditModel()
+        using var client = Factory.CreateUniqueClient();
+        var request = new Dictionary<string, object?>
         {
-            Organization = organization,
-            Pat = pat,
-            Email = email,
-            AcceptedDataPolicy = true,
-            AcceptedAnonymousAuditLogging = false,
+            ["organization"] = ControllerApiFactory.OrganizationOk,
+            ["pat"] = "a-personal-access-token",
+            ["email"] = "someone@example.com",
+            ["acceptedDataPolicy"] = true,
+            ["acceptedAnonymousAuditLogging"] = false,
         };
+        request[field] = value;
 
-        // The guards return before any of the services is touched.
-        return controller.StartAudit(model, CancellationToken.None, null!, null!, null!, null!, null!);
+        var response = await client.PostAsJsonAsync("/api/audit", request);
+
+        await AssertRejectedByTheModelAsync(response, field);
+    }
+
+    [TestCase("organization")]
+    [TestCase("pat")]
+    [TestCase("email")]
+    public async Task StartAudit_WithAMissingField_IsRejectedByTheModelBeforeTheActionRuns(string field)
+    {
+        using var client = Factory.CreateUniqueClient();
+        var request = new Dictionary<string, object?>
+        {
+            ["organization"] = ControllerApiFactory.OrganizationOk,
+            ["pat"] = "a-personal-access-token",
+            ["email"] = "someone@example.com",
+            ["acceptedDataPolicy"] = true,
+            ["acceptedAnonymousAuditLogging"] = false,
+        };
+        request.Remove(field);
+
+        var response = await client.PostAsJsonAsync("/api/audit", request);
+
+        await AssertRejectedByTheModelAsync(response, field, missing: true);
+    }
+
+    private static async Task AssertRejectedByTheModelAsync(HttpResponseMessage response, string field, bool missing = false)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+
+        // The answer of the action itself would be a plain sentence such as "PAT is
+        // required" without this structure.
+        var errors = (await ReadJsonAsync(response)).GetProperty("errors");
+        if (missing)
+        {
+            errors.GetProperty("$").EnumerateArray()
+                .Select(error => error.GetString())
+                .Should().ContainSingle().Which.Should().Contain($"missing required properties including: '{field}'");
+            return;
+        }
+
+        var property = char.ToUpperInvariant(field[0]) + field[1..];
+        errors.GetProperty(property).EnumerateArray()
+            .Select(error => error.GetString())
+            .Should().Contain(message => message!.EndsWith("is required.", StringComparison.Ordinal));
     }
 
     // --- GET /api/audit/{auditId} ---

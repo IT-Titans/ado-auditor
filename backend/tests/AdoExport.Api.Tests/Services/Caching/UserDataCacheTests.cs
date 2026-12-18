@@ -1,8 +1,5 @@
-﻿using AdoExport.Api.Configuration;
-using AdoExport.Api.Services;
+﻿using AdoExport.Api.Services;
 using AdoExport.Api.Services.Caching;
-
-using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Tests.Services.Caching;
 
@@ -73,9 +70,6 @@ public static class UserDataCacheTests
             
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
 
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var sut = fixture.Create<UserDataCache>();
 
             await sut.SetAsync(key, data);
@@ -84,8 +78,7 @@ public static class UserDataCacheTests
                 .Verify(m =>
                         m.SetAsync(
                             It.Is<string>(v => v.Contains(key)),
-                            data,
-                            cacheConfiguration.Value.CacheExpiry),
+                            data),
                     Times.Once);
         }
     }
@@ -131,9 +124,6 @@ public static class UserDataCacheTests
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
                 .ReturnsAsync((UserCredentials?)null);
 
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var sut = fixture.Create<UserDataCache>();
 
             (await sut.GetAsync(key))
@@ -153,9 +143,6 @@ public static class UserDataCacheTests
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
                 .ReturnsAsync(data);
-
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
 
             var sut = fixture.Create<UserDataCache>();
 
@@ -207,9 +194,6 @@ public static class UserDataCacheTests
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
                 .ReturnsAsync(data);
 
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var sut = fixture.Create<UserDataCache>();
 
             await sut.InvalidateAsync(key);
@@ -224,14 +208,6 @@ public static class UserDataCacheTests
     private static UserCredentials CreateUserCredentials(string? organizationName = null, string? pat = null)
     {
         return new UserCredentials(organizationName!, pat!);
-    }
-
-    private static IOptions<CacheConfiguration> CreateCacheConfiguration()
-    {
-        return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
-        {
-            CacheExpiry = TimeSpan.FromMinutes(30),
-        });
     }
 
     private static IFixture CreateFixture()

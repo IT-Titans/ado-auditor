@@ -40,7 +40,6 @@ public class FeedbackController : ControllerBase
     [HttpPost(Name = "SubmitFeedback")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
-    // [ProducesResponseType(typeof(string), StatusCodes.Status410Gone)]
     public async Task<IActionResult> SubmitFeedback(
         [FromQuery] Guid auditId,
         [FromBody] SubmitFeedbackModel model,
@@ -55,11 +54,6 @@ public class FeedbackController : ControllerBase
             return BadRequest("Audit-Id is required");
         }
 
-        if (ModelState.IsValid == false)
-        {
-            return BadRequest(ModelState);
-        }
-
         if (model.AcceptedDataPolicy.GetValueOrDefault() == false)
         {
             return BadRequest("Data policy needs to be accepted");
@@ -72,7 +66,6 @@ public class FeedbackController : ControllerBase
             {
                 // currently, we accept when an audit cannot be found to not discourage users from sending feedback when their audit has timed out.
                 _logger.LogInformation("Audit for feedback could not be found. Accepting feedback anyway");
-                // return this.AuditExpiredStatusCode();
             }
 
             _logger.LogInformation("Got feedback for audit {AuditId}", auditKeyBearer.AuditKey);

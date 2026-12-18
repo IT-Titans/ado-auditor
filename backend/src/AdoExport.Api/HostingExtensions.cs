@@ -129,6 +129,8 @@ internal static class HostingExtensions
 
     private static WebApplicationBuilder AddPdfReports(this WebApplicationBuilder builder)
     {
+        ReportLicense.AcceptCommunityLicense();
+
         builder.Services.AddScoped<IPdfReportService, PdfReportService>();
         builder.Services.AddScoped<IAuditReportDataSource, AuditReportDataSource>();
 

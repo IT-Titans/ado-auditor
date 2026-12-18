@@ -1,8 +1,5 @@
-﻿using AdoExport.Api.Configuration;
-using AdoExport.Api.Services.Caching;
+﻿using AdoExport.Api.Services.Caching;
 using AdoExport.Auditing;
-
-using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Tests.Services.Caching;
 
@@ -66,9 +63,6 @@ public static class CreateAuditDataCacheTests
 
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
 
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var key = fixture.Create<string>();
             var data = fixture.Create<CreateAuditData>();
 
@@ -80,8 +74,7 @@ public static class CreateAuditDataCacheTests
                 .Verify(m =>
                         m.SetAsync(
                             It.Is<string>(v => v.Contains(key)),
-                            data,
-                            cacheConfiguration.Value.CacheExpiry),
+                            data),
                     Times.Once);
         }
     }
@@ -123,9 +116,6 @@ public static class CreateAuditDataCacheTests
                 .Setup(m => m.GetAsync<CreateAuditData?>(It.IsAny<string>()))
                 .ReturnsAsync((CreateAuditData?)null);
     
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var sut = fixture.Create<CreateAuditDataCache>();
     
             (await sut.GetAsync(key))
@@ -145,23 +135,12 @@ public static class CreateAuditDataCacheTests
                 .Setup(m => m.GetAsync<CreateAuditData?>(It.Is<string>(v => v.Contains(key))))
                 .ReturnsAsync(data);
     
-            var cacheConfiguration = CreateCacheConfiguration();
-            fixture.Inject(cacheConfiguration);
-
             var sut = fixture.Create<CreateAuditDataCache>();
     
             (await sut.GetAsync(key))
                 .Should()
                 .BeSameAs(data);
         }
-    }
-
-    private static IOptions<CacheConfiguration> CreateCacheConfiguration()
-    {
-        return new OptionsWrapper<CacheConfiguration>(new CacheConfiguration
-        {
-            CacheExpiry = TimeSpan.FromMinutes(30),
-        });
     }
 
     private static IFixture CreateFixture()

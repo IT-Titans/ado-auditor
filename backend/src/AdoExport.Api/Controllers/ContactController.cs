@@ -39,11 +39,6 @@ public class ContactController : ControllerBase
         [FromServices] IUserConsentService userConsentService,
         [FromServices] IDateTimeService dateTimeService)
     {
-        if (ModelState.IsValid == false)
-        {
-            return BadRequest(ModelState);
-        }
-
         if (model.AcceptedDataPolicy.GetValueOrDefault() != true)
         {
             return BadRequest("Data policy needs to be accepted");

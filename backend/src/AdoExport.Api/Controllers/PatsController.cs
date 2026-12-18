@@ -14,28 +14,12 @@ namespace AdoExport.Api.Controllers;
 [Route("api/[controller]")]
 public class PatsController : ControllerBase
 {
-    private readonly IUserRepository _userRepository;
-
-    private readonly IAuditRepository _auditRepository;
-
-    private readonly IRulesRepository _rulesRepository;
-
     private readonly IPatsFacade _patsFacade;
 
-    public PatsController(
-        IUserRepository userRepository,
-        IAuditRepository auditRepository,
-        IRulesRepository rulesRepository,
-        IPatsFacade patsFacade)
+    public PatsController(IPatsFacade patsFacade)
     {
-        Guard.IsNotNull(userRepository);
-        Guard.IsNotNull(auditRepository);
-        Guard.IsNotNull(rulesRepository);
         Guard.IsNotNull(patsFacade);
 
-        _userRepository = userRepository;
-        _auditRepository = auditRepository;
-        _rulesRepository = rulesRepository;
         _patsFacade = patsFacade;
     }
 
@@ -49,11 +33,6 @@ public class PatsController : ControllerBase
         [FromQuery] Guid auditId,
         [FromServices] ScopedAuditKeyBearer auditKeyBearer)
     {
-        if (string.IsNullOrWhiteSpace(patId))
-        {
-            return BadRequest("Pat-Id is required");
-        }
-
         if (auditId == Guid.Empty)
         {
             return BadRequest("Audit-Id is required");

@@ -1,10 +1,6 @@
 using System.Net;
 
-using AdoExport.Api.Controllers;
-using AdoExport.Api.Repositories;
 using AdoExport.Api.Tests.Controllers.Support;
-
-using Microsoft.AspNetCore.Mvc;
 
 namespace AdoExport.Api.Tests.Controllers;
 
@@ -107,8 +103,10 @@ public class UsersControllerTests : ControllerTestBase
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    // Model binding rejects a blank route value before the action runs, which is why the
+    // action has no blank check of its own: the answer is a problem document, not a sentence.
     [Test]
-    public async Task GetUserDetails_WithBlankUserId_ReturnsBadRequest()
+    public async Task GetUserDetails_WithBlankUserId_IsRejectedByModelBinding()
     {
         var auditId = await Factory.SeedAuditAsync();
         using var client = Factory.CreateUniqueClient();
@@ -116,6 +114,8 @@ public class UsersControllerTests : ControllerTestBase
         var response = await client.GetAsync($"/api/users/%20?auditId={auditId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (await ReadJsonAsync(response)).GetProperty("errors").GetProperty("userId").GetArrayLength().Should().BeGreaterThan(0);
     }
 
     [Test]
@@ -126,17 +126,5 @@ public class UsersControllerTests : ControllerTestBase
         var response = await client.GetAsync($"/api/users/{TestAuditData.FirstUserDescriptor}?auditId={Guid.NewGuid()}");
 
         response.StatusCode.Should().Be(HttpStatusCode.Gone);
-    }
-
-    // Model binding rejects a blank route value before the action runs, so this guard is
-    // only reachable by calling the action directly.
-    [Test]
-    public async Task GetUserDetails_WhenCalledDirectlyWithBlankUserId_ReturnsBadRequest()
-    {
-        var controller = new UsersController(Mock.Of<IUsersFacade>());
-
-        var result = await controller.GetUserDetailsByUserId(" ", Guid.NewGuid(), null!);
-
-        result.Should().BeOfType<BadRequestObjectResult>().Which.Value.Should().Be("User-Id is required");
     }
 }
