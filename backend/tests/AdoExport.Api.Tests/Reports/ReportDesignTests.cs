@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using AdoExport.Api.Controllers.Models;
 using AdoExport.Api.Reports.Design;
 using AdoExport.Api.Reports.Extensions;
@@ -54,11 +52,30 @@ public class ReportDesignTests
     }
 
     [Test]
-    public void DatesAreShownInTheGeneralShortFormatOfTheCurrentCulture()
+    [SetCulture("de-DE")]
+    public void DatesAreShownAsUtcInTheInvariantCultureWhateverTheCultureOfTheServerIs()
     {
         var date = new DateTime(2026, 3, 14, 9, 30, 0, DateTimeKind.Utc);
 
-        date.FormatToDateWithTime().Should().Be(date.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+        date.FormatToDateWithTime().Should().Be("2026-03-14 09:30 UTC");
+    }
+
+    [Test]
+    public void DatesOfLocalKindAreConvertedToUtcBeforeTheyAreShown()
+    {
+        // The same instant as 09:30 UTC, expressed in the time zone of the machine the test runs on.
+        var local = new DateTimeOffset(2026, 3, 14, 10, 30, 0, TimeSpan.FromHours(1)).LocalDateTime;
+
+        local.Kind.Should().Be(DateTimeKind.Local);
+        local.FormatToDateWithTime().Should().Be("2026-03-14 09:30 UTC");
+    }
+
+    [Test]
+    public void DatesWithoutAKindAreTakenToBeUtc()
+    {
+        var unspecified = new DateTime(2026, 3, 14, 9, 30, 0, DateTimeKind.Unspecified);
+
+        unspecified.FormatToDateWithTime().Should().Be("2026-03-14 09:30 UTC");
     }
 
     [Test]
