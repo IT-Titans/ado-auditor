@@ -16,9 +16,9 @@ const baseClass = "flex items-center gap-2";
     </p>
     <div class="flex gap-3 flex-col ml-2">
       <component
+        :is="stat.to ? linkComponent : 'div'"
         v-for="stat in stats"
         :key="stat.label"
-        :is="stat.to ? linkComponent : 'div'"
         v-bind="
           stat.to ? { to: stat.to, class: stat.linkClass || baseClass } : {}
         "

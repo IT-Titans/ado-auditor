@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Handler = (event: unknown) => Promise<void>;
+type Handler = (event: unknown) => void;
 
 describe("server access log middleware", () => {
   let handler: Handler;
@@ -26,7 +26,8 @@ describe("server access log middleware", () => {
       }),
     };
 
-    await handler({ node: { req: { method: "GET", url: "/api/x" }, res } });
+    // res.on returns the response, not a promise, so the handler has nothing to wait for.
+    expect(handler({ node: { req: { method: "GET", url: "/api/x" }, res } })).toBeUndefined();
     expect(res.on).toHaveBeenCalledWith("finish", expect.any(Function));
     expect(log).not.toHaveBeenCalled();
 

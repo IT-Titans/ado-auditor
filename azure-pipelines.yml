@@ -99,7 +99,7 @@ stages:
         workingDirectory: frontend
         displayName: Install dependencies
       # Type check and lint run before the tests, so a failure fails the Test stage.
-      # Lint warnings do not fail the step, only errors do.
+      # Lint warnings fail the step as well (pnpm lint runs with --max-warnings 0).
       - script: pnpm typecheck
         workingDirectory: frontend
         displayName: Type check frontend

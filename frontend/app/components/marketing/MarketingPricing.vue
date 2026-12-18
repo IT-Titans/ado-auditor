@@ -26,12 +26,12 @@
             <ul class="mb-8 space-y-4">
               <li class="flex items-center">
                 <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path d="M9 12l2 2 4-4"></path>
+                  <path d="M9 12l2 2 4-4" />
                 </svg>
                 <span class="text-white">See token usages</span>
               </li>
               <li class="flex items-center">
-                <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9 12l2 2 4-4"></path></svg>
+                <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9 12l2 2 4-4" /></svg>
                 <span class="text-white">Get user insights</span>
               </li>
             </ul>
@@ -52,11 +52,11 @@
           <div class="px-4 pb-8">
             <ul class="mb-8 space-y-4">
               <li class="flex items-center">
-                <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9 12l2 2 4-4"></path></svg>
+                <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9 12l2 2 4-4" /></svg>
                 <span class="text-white">All Features of Free package</span>
               </li>
               <li class="flex items-center">
-                <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9 12l2 2 4-4"></path></svg>
+                <svg class="mr-2 h-5 w-5 text-base-500" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9 12l2 2 4-4" /></svg>
                 <span class="text-white">Add your own rules</span>
               </li>
             </ul>
