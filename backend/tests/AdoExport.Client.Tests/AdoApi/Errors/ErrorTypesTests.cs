@@ -1,3 +1,4 @@
+using AdoExport.Client.AdoApi;
 using AdoExport.Client.AdoApi.Errors;
 
 using FluentResults;
@@ -58,5 +59,25 @@ public class ErrorTypesTests
         var unnamed = new AdoThrottledError(null, "m", cause);
         unnamed.RetryAfter.Should().BeNull();
         unnamed.Reasons.Should().Contain(cause);
+    }
+
+    [Test]
+    public void IncompleteAnswerError_names_the_entry_and_the_member()
+    {
+        var error = new IncompleteAnswerError("user", "descriptor");
+
+        error.Entry.Should().Be("user");
+        error.Member.Should().Be("descriptor");
+        error.Message.Should().Be("Azure DevOps answered with incomplete data: 'user.descriptor' is missing or invalid");
+    }
+
+    [Test]
+    public void IncompleteAnswerException_names_the_entry_and_the_member()
+    {
+        var exception = new IncompleteAnswerException("group", "descriptor");
+
+        exception.Entry.Should().Be("group");
+        exception.Member.Should().Be("descriptor");
+        exception.Message.Should().Contain("'group.descriptor'");
     }
 }
