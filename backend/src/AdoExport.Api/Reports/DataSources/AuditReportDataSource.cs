@@ -118,7 +118,7 @@ public class AuditReportDataSource : IAuditReportDataSource
         var ruleResults = allAuditRuleResults.SelectMany(rule => rule.RuleResults);
 
         var rules = await _rulesRepository
-            .GetRuleDtosForAsync([..ruleResults])
+            .GetRuleDtosForAsync([.. ruleResults])
             .ConfigureAwait(false);
 
         return rules.ToArray();

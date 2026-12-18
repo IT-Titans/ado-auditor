@@ -4,6 +4,7 @@ using AdoExport.Api.Configuration;
 using AdoExport.Api.Controllers.Extensions;
 using AdoExport.Api.Controllers.Models;
 using AdoExport.Api.Controllers.Transformers;
+using AdoExport.Api.RateLimiting;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Api.Services.Notifications;
@@ -12,8 +13,6 @@ using AdoExport.Api.Telemetry;
 using AdoExport.Client.AdoApi.Errors;
 using AdoExport.Common.Errors;
 using AdoExport.Common.Services;
-
-using AdoExport.Api.RateLimiting;
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

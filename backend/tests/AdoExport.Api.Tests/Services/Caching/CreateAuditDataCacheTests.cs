@@ -32,7 +32,7 @@ public static class CreateAuditDataCacheTests
         public void ThrowsWhenKeyIsInvalid(string key)
         {
             var fixture = CreateFixture();
-            
+
             var data = fixture.Create<CreateAuditData>();
 
             var sut = fixture.Create<CreateAuditDataCache>();
@@ -78,7 +78,7 @@ public static class CreateAuditDataCacheTests
                     Times.Once);
         }
     }
-    
+
     [TestFixture]
     public class GetAsync
     {
@@ -86,57 +86,58 @@ public static class CreateAuditDataCacheTests
         public void ThrowsWhenKeyIsNull()
         {
             var sut = CreateFixture().Create<CreateAuditDataCache>();
-    
+
             Assert.ThrowsAsync<ArgumentNullException>(async () =>
             {
                 await sut.GetAsync(null!);
             });
         }
-    
+
         [TestCaseSource(typeof(CreateAuditDataCacheTests), nameof(InvalidKeysTestCases))]
         public void ThrowsWhenKeyIsInvalid(string key)
         {
             var sut = CreateFixture().Create<CreateAuditDataCache>();
-    
+
             Assert.ThrowsAsync<ArgumentException>(async () =>
             {
                 await sut.GetAsync(key);
             });
         }
-    
+
         [Test]
         public async Task GetsNullData()
         {
             var fixture = CreateFixture();
-            
+
             var key = fixture.Create<string>();
-    
+
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<CreateAuditData?>(It.IsAny<string>()))
                 .ReturnsAsync((CreateAuditData?)null);
-    
+
             var sut = fixture.Create<CreateAuditDataCache>();
-    
+
             (await sut.GetAsync(key))
                 .Should()
                 .BeNull();
         }
-    
+
         [Test]
         public async Task GetsExpectedData()
-        {var fixture = CreateFixture();
-            
+        {
+            var fixture = CreateFixture();
+
             var key = fixture.Create<string>();
             var data = fixture.Create<CreateAuditData>();
-    
+
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<CreateAuditData?>(It.Is<string>(v => v.Contains(key))))
                 .ReturnsAsync(data);
-    
+
             var sut = fixture.Create<CreateAuditDataCache>();
-    
+
             (await sut.GetAsync(key))
                 .Should()
                 .BeSameAs(data);

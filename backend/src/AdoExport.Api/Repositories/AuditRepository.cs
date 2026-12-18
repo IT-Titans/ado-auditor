@@ -15,7 +15,7 @@ public class AuditRepository : IAuditRepository
     private readonly IAuditor _auditor;
 
     private readonly ICreateAuditDataCache _createAuditDataCache;
-    
+
     public AuditRepository(
         ILogger<AuditRepository> logger,
         IAuditCache auditCache,

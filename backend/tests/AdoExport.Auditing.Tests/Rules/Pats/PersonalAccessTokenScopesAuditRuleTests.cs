@@ -14,7 +14,7 @@ public class PersonalAccessTokenScopesAuditRuleTests
 
         var sut = fixture.Create<PersonalAccessTokenScopesAuditRule>();
 
-        Assert.Throws<ArgumentNullException>(() =>  sut.Audit(null!));
+        Assert.Throws<ArgumentNullException>(() => sut.Audit(null!));
     }
 
     private static IEnumerable<TestCaseData> ScopesWithoutAppTokenScope()

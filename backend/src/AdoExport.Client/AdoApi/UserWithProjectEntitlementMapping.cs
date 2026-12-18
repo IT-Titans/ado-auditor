@@ -6,5 +6,5 @@ public class UserWithProjectEntitlementMapping
 {
     public required UserDto User { get; set; }
 
-public required GetUserEntitlementsByUserEntitlementIdResponseDto Entitlement { get; set; }
+    public required GetUserEntitlementsByUserEntitlementIdResponseDto Entitlement { get; set; }
 }

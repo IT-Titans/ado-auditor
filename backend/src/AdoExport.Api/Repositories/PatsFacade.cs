@@ -178,7 +178,7 @@ public class PatsFacade : IPatsFacade
             };
 
         var rules = await _rulesRepository
-            .GetRuleDtosForAsync([..auditResults], [..allAuditResults])
+            .GetRuleDtosForAsync([.. auditResults], [.. allAuditResults])
             .ConfigureAwait(false);
 
         var totalAuditeeResults = auditResults

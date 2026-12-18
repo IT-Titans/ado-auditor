@@ -14,7 +14,7 @@ public class PersonalAccessTokenValidForAllOrganizationsAuditRuleTests
 
         var sut = fixture.Create<PersonalAccessTokenValidForAllOrganizationsAuditRule>();
 
-        Assert.Throws<ArgumentNullException>(() =>  sut.Audit(null!));
+        Assert.Throws<ArgumentNullException>(() => sut.Audit(null!));
     }
 
     [Test]
@@ -39,7 +39,7 @@ public class PersonalAccessTokenValidForAllOrganizationsAuditRuleTests
         var fixture = CreateFixture();
 
         var auditee = fixture.Build<SessionTokenDto>()
-            .With(x => x.TargetAccounts, [..fixture.Build<string>().CreateMany(2)])
+            .With(x => x.TargetAccounts, [.. fixture.Build<string>().CreateMany(2)])
             .Create();
 
         var sut = fixture.Create<PersonalAccessTokenValidForAllOrganizationsAuditRule>();

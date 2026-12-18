@@ -5,15 +5,14 @@ using AdoExport.Api.Errors;
 using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
-using AdoExport.Client.AdoApi;
 using AdoExport.Auditing.Rules;
+using AdoExport.Client.AdoApi;
 using AdoExport.Client.AdoApi.Models;
 
 using FluentResults;
 
-using Microsoft.Extensions.Options;
-
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 using static AdoExport.Api.Tests.Repositories.RepositoryTestData;
 

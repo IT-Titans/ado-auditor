@@ -12,9 +12,9 @@ namespace AdoExport.Api.Services;
 public sealed class ScopedUserCredentialsBearer
 {
     private readonly ScopedAuditKeyBearer _auditKeyBearer;
-    
+
     private readonly IDataProtectionProvider _dataProtectionProvider;
-    
+
     private readonly IUserDataCache _userDataCache;
 
     private readonly IOptions<CacheConfiguration> _cacheOptions;

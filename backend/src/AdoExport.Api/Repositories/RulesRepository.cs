@@ -1,11 +1,10 @@
 ﻿using System.Collections.Immutable;
 
+using AdoExport.Api.Controllers.Mappings;
 using AdoExport.Api.Controllers.Models;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
 using AdoExport.Auditing.Rules;
-
-using AdoExport.Api.Controllers.Mappings;
 
 namespace AdoExport.Api.Repositories;
 
@@ -80,7 +79,7 @@ public class RulesRepository : IRulesRepository
     public Task<IReadOnlyList<RuleDto>> GetRuleDtosForAsync(ImmutableArray<AuditResult> auditResults, ImmutableArray<AuditResult> allAuditResults)
     {
         return GetRuleDtosForAsync(
-            [..auditResults.SelectMany(results => results.RuleResults)],
-            [ ..allAuditResults.SelectMany(r => r.RuleResults).ToArray()] );
+            [.. auditResults.SelectMany(results => results.RuleResults)],
+            [.. allAuditResults.SelectMany(r => r.RuleResults).ToArray()]);
     }
 }

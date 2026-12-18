@@ -11,7 +11,7 @@ public static class SendMailServiceExtensionsTests
     private const string ValidSenderEmail = "sender@example.com";
 
     private const string ValidReceiverEmail = "receiver@example.com";
-    
+
     [TestFixture]
     public class SendAuditMetricsMailAsync
     {
