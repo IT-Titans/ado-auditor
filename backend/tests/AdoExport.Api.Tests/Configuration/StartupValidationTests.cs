@@ -1,11 +1,14 @@
 using System.Reflection;
 
 using AdoExport.Api.Configuration;
+using AdoExport.Api.Tests.Hosting;
 using AdoExport.Client.AdoApi;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Tests.Configuration;
@@ -142,6 +145,8 @@ public class StartupValidationTests
 
     private sealed class StartupFactory(Dictionary<string, string?> overrides) : WebApplicationFactory<Program>
     {
+        private readonly StartGate _gate = new();
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Production");
@@ -157,6 +162,11 @@ public class StartupValidationTests
 
                 configuration.AddInMemoryCollection(settings);
             });
+
+            builder.ConfigureTestServices(_gate.Register);
         }
+
+        // The start is expected to fail here, and the gate makes the test see why.
+        protected override IHost CreateHost(IHostBuilder builder) => _gate.Start(builder);
     }
 }

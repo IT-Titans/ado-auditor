@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 
 using AdoExport.Api.Services.Notifications;
 using AdoExport.Api.Tests.Controllers.Support;
+using AdoExport.Api.Tests.Hosting;
 using AdoExport.Client.AdoApi;
 
 using FluentResults;
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
@@ -35,6 +37,8 @@ internal sealed class TelemetryApiFactory(
     Dictionary<string, string?>? settings = null,
     Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
+    private readonly StartGate _gate = new();
+
     public ControllerApiFactory.RecordingMailService Mail { get; } = new();
 
     public ConcurrentQueue<CapturedSpan> Spans { get; } = new();
@@ -116,6 +120,8 @@ internal sealed class TelemetryApiFactory(
 
         builder.ConfigureTestServices(services =>
         {
+            _gate.Register(services);
+
             services.RemoveAll<ISendMailService>();
             services.AddSingleton<ISendMailService>(Mail);
 
@@ -132,6 +138,9 @@ internal sealed class TelemetryApiFactory(
             configureServices?.Invoke(services);
         });
     }
+
+    // Some tests expect the start to fail, and the gate makes them see why.
+    protected override IHost CreateHost(IHostBuilder builder) => _gate.Start(builder);
 
     private bool ExporterIsConfigured()
         => settings?.GetValueOrDefault("Telemetry:Exporter") is "Console" or "Otlp";
