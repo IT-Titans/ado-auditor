@@ -32,11 +32,11 @@ public class PersonalAccessTokenExpiryAuditRuleTests
         yield return new TestCaseData(validFrom, typeof(PatExpiresWithinShortTimeRangeReason), 61, Severities.Ok);
         yield return new TestCaseData(validFrom, typeof(PatExpiresWithinShortTimeRangeReason), 89, Severities.Ok);
         yield return new TestCaseData(validFrom, typeof(PatExpiresWithinShortTimeRangeReason), 90, Severities.Ok);
-        
+
         yield return new TestCaseData(validFrom, typeof(PatExpiresInOverOneQuarterReason), 91, Severities.Warning);
         yield return new TestCaseData(validFrom, typeof(PatExpiresInOverOneQuarterReason), 179, Severities.Warning);
         yield return new TestCaseData(validFrom, typeof(PatExpiresInOverOneQuarterReason), 180, Severities.Warning);
-        
+
         yield return new TestCaseData(validFrom, typeof(PatExpiresInOverHalfAYearReason), 181, Severities.Critical);
         yield return new TestCaseData(validFrom, typeof(PatExpiresInOverHalfAYearReason), 182, Severities.Critical);
         yield return new TestCaseData(validFrom, typeof(PatExpiresInOverHalfAYearReason), 354, Severities.Critical);

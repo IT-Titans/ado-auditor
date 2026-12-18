@@ -7,7 +7,7 @@ namespace AdoExport.Client.AdoApi.Models;
 public class GetSessionTokenDetailsForPersonalAccessTokenResponseDto
 {
     [JsonPropertyName("continuationToken")]
-    public string? ContinuationToken { get; set; }
+    public string ContinuationToken { get; set; }
 
     [JsonPropertyName("value")]
     public SessionTokenDto[] Value { get; set; }

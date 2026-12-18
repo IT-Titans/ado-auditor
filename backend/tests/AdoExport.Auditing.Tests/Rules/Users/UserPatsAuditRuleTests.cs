@@ -25,7 +25,7 @@ public class UserPatsAuditRuleTests
         yield return new TestCaseData(typeof(UserIsWithinOverallPatLimitReason), 1, Severities.Ok);
         yield return new TestCaseData(typeof(UserIsWithinOverallPatLimitReason), 2, Severities.Ok);
         yield return new TestCaseData(typeof(UserIsWithinOverallPatLimitReason), 3, Severities.Ok);
-        
+
         yield return new TestCaseData(typeof(UserExceedsOverallPatLimitReason), 4, Severities.Warning);
         yield return new TestCaseData(typeof(UserExceedsOverallPatLimitReason), 5, Severities.Warning);
     }
@@ -72,7 +72,7 @@ public class UserPatsAuditRuleTests
             .Build<SessionTokenWithUser>()
             .OmitAutoProperties()
             .With(
-                x => x.SessionToken, 
+                x => x.SessionToken,
                 fixture
                     .Build<SessionTokenDto>()
                     .OmitAutoProperties()

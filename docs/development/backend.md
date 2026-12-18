@@ -31,6 +31,20 @@ dotnet tool run reportgenerator "-reports:../artifacts/testresults/**/coverage.c
 pwsh ./Check-Coverage.ps1 -ReportPath ../artifacts/coverage/Cobertura.xml -Minimum 90
 ```
 
+A warning is an error in the build of the backend, and so is a finding of the IDE rules that the root [`.editorconfig`](../../.editorconfig) sets to `warning` (`EnforceCodeStyleInBuild`). NuGet audit warnings (`NU1900` to `NU1904`) stay warnings. The pull request also checks that every file is formatted as the `.editorconfig` asks. Before you commit, from the root of the repository:
+
+```sh
+dotnet format backend/AdoExport.Api.sln
+```
+
+The check of the pull request is the same command with `--verify-no-changes`, which fails and lists the files instead of changing them:
+
+```sh
+dotnet format backend/AdoExport.Api.sln --verify-no-changes
+```
+
+Inside the image build of `backend/Dockerfile` the `.editorconfig` is not available, because the build context is `backend/`. The image therefore enforces warnings as errors but not the style rules; the pull request is the stricter check.
+
 Both pipelines run the tests in the time zone `Pacific/Auckland`, which is twelve or thirteen hours ahead of UTC. A test that passes on your machine and fails there usually reads the local time where it means UTC; set `TZ=Pacific/Auckland` (Linux, macOS) to see it locally.
 
 [Architecture](../architecture.md) describes how the parts of the backend work together during an audit.

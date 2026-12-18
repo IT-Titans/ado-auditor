@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Options;
 
 namespace AdoExport.Api.Configuration;
+
 public static class OptionsBuilderExtensions
 {
     /// <summary>

@@ -1,5 +1,6 @@
 using AdoExport.Api.Auditing;
 using AdoExport.Api.Controllers.Extensions;
+using AdoExport.Api.Controllers.Mappings;
 using AdoExport.Api.Controllers.Models;
 using AdoExport.Api.Controllers.Sorting;
 using AdoExport.Api.Formatters;
@@ -7,8 +8,6 @@ using AdoExport.Api.Repositories;
 using AdoExport.Api.Services;
 using AdoExport.Auditing;
 using AdoExport.Client.AdoApi.Models;
-
-using AdoExport.Api.Controllers.Mappings;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -85,7 +84,7 @@ public class RulesController : ControllerBase
                 });
 
             var rules = await _rulesRepository
-                .GetRuleDtosForAsync([..ruleResults])
+                .GetRuleDtosForAsync([.. ruleResults])
                 .ConfigureAwait(false);
 
             return Ok(new PatRulesBySeverityDto()
@@ -269,7 +268,7 @@ public class RulesController : ControllerBase
                 });
 
             var rules = await _rulesRepository
-                .GetRuleDtosForAsync([..ruleResults])
+                .GetRuleDtosForAsync([.. ruleResults])
                 .ConfigureAwait(false);
 
             return Ok(new UserRulesBySeverityDto()

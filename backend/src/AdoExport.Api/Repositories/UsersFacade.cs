@@ -207,7 +207,7 @@ public class UsersFacade : IUsersFacade
             .ToArray();
 
         var rules = await _rulesRepository
-            .GetRuleDtosForAsync([..userAuditResults.SelectMany(userAuditResult => userAuditResult.RuleResults)])
+            .GetRuleDtosForAsync([.. userAuditResults.SelectMany(userAuditResult => userAuditResult.RuleResults)])
             .ConfigureAwait(false);
 
         return Result.Ok(new GetUserById()

@@ -21,7 +21,7 @@ public static class UserDataCacheTests
             var fixture = CreateFixture();
 
             var userCredentials = fixture.Create<UserCredentials>();
-            
+
             var sut = fixture.Create<UserDataCache>();
 
             Assert.ThrowsAsync<ArgumentNullException>(async () =>
@@ -36,7 +36,7 @@ public static class UserDataCacheTests
             var fixture = CreateFixture();
 
             var userCredentials = fixture.Create<UserCredentials>();
-            
+
             var sut = fixture.Create<UserDataCache>();
 
             Assert.ThrowsAsync<ArgumentException>(async () =>
@@ -51,7 +51,7 @@ public static class UserDataCacheTests
             var fixture = CreateFixture();
 
             var key = fixture.Create<string>();
-            
+
             var sut = fixture.Create<UserDataCache>();
 
             Assert.ThrowsAsync<ArgumentNullException>(async () =>
@@ -67,7 +67,7 @@ public static class UserDataCacheTests
 
             var key = fixture.Create<string>();
             var data = CreateUserCredentials();
-            
+
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
 
             var sut = fixture.Create<UserDataCache>();
@@ -118,7 +118,7 @@ public static class UserDataCacheTests
             var fixture = CreateFixture();
 
             var key = fixture.Create<string>();
-            
+
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
@@ -138,7 +138,7 @@ public static class UserDataCacheTests
 
             var key = fixture.Create<string>();
             var data = CreateUserCredentials();
-            
+
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))
@@ -188,7 +188,7 @@ public static class UserDataCacheTests
 
             var key = fixture.Create<string>();
             var data = CreateUserCredentials();
-            
+
             var cachingServiceMock = fixture.Freeze<Mock<ICachingService>>();
             cachingServiceMock
                 .Setup(m => m.GetAsync<UserCredentials?>(It.IsAny<string>()))

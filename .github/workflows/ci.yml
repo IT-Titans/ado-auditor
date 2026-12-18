@@ -45,6 +45,13 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Fails when a file is not formatted as the .editorconfig asks (final newline, order
+      # of the using directives, layout). Run "dotnet format backend/AdoExport.Api.sln"
+      # to fix it. The build itself fails on warnings and on the IDE rules that the
+      # .editorconfig sets to warning.
+      - name: Check the code format
+        run: dotnet format backend/AdoExport.Api.sln --verify-no-changes
+
       # The tests run in a time zone that is not UTC and that is on another calendar day
       # than UTC for half of the day. Code that reads the local time where it means UTC
       # passes on a runner in UTC and fails here.
