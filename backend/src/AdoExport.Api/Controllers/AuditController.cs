@@ -50,6 +50,7 @@ public class AuditController : ControllerBase
     [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(string), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(string), StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status504GatewayTimeout)]
     public async Task<IActionResult> StartAudit(
         [FromBody] StartAuditModel model,
         CancellationToken cancellationToken,
@@ -138,6 +139,12 @@ public class AuditController : ControllerBase
                     {
                         metrics.Add("failed", "invalid pat");
                         return Unauthorized("PAT is invalid");
+                    }
+
+                    if (auditResult.HasError<AdoRequestTimedOutError>())
+                    {
+                        metrics.Add("failed", "azure devops timed out");
+                        return StatusCode(StatusCodes.Status504GatewayTimeout, "Azure DevOps did not answer in time");
                     }
 
                     metrics.Add("failed", auditResult.ToString());

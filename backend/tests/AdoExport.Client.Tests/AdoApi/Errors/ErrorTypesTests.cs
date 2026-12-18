@@ -35,4 +35,14 @@ public class ErrorTypesTests
         new OrganizationNotFoundError("m").Message.Should().Be("m");
         new OrganizationNotFoundError("m", cause).Reasons.Should().Contain(cause);
     }
+
+    [Test]
+    public void AdoRequestTimedOutError_constructors_carry_message_and_cause()
+    {
+        var cause = new Error("inner");
+
+        new AdoRequestTimedOutError().Message.Should().BeNull();
+        new AdoRequestTimedOutError("m").Message.Should().Be("m");
+        new AdoRequestTimedOutError("m", cause).Reasons.Should().Contain(cause);
+    }
 }

@@ -444,6 +444,30 @@ public sealed class AdoApiClient : IAdoApiClient
 
         response.EnsureSuccessStatusCode();
 
-        return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        if (IsJson(response, content) == false)
+        {
+            throw new NonJsonResponseException(response.StatusCode, response.Content.Headers.ContentType?.MediaType);
+        }
+
+        return content;
+    }
+
+    /// <summary>
+    /// Tells a JSON answer from the HTML sign-in page that Azure DevOps sends with a success status when the
+    /// credentials are not accepted. A missing content type is not held against the answer, but a body that
+    /// starts like markup is, whatever the header claims.
+    /// </summary>
+    private static bool IsJson(HttpResponseMessage response, string content)
+    {
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        if (mediaType is not null
+            && mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase) == false
+            && mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase) == false)
+        {
+            return false;
+        }
+
+        return content.AsSpan().TrimStart().StartsWith("<", StringComparison.Ordinal) == false;
     }
 }

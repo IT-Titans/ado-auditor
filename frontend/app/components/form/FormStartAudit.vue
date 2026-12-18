@@ -58,6 +58,11 @@ async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
             statusCode: 401,
             statusMessage: "Invalid Organization Name or PAT."
           })
+        } else if (response.status === 504) {
+          throw createError({
+            statusCode: 504,
+            statusMessage: "Azure DevOps did not answer in time. Please start the audit again.",
+          });
         } else if (response.status === 500) {
           throw createError({
             statusCode: response.status,
